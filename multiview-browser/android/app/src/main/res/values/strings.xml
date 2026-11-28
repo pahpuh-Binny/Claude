@@ -55,4 +55,7 @@
     <string name="playback_speed">Playback speed</string>
     <string name="aspect">Aspect ratio</string>
     <string name="adjusters">Video controls on each tile</string>
+    <string name="choose_videos">Choose videos</string>
+    <string name="show_all_videos">Show all videos</string>
+    <string name="remove_from_gallery">Remove from gallery</string>
 </resources>

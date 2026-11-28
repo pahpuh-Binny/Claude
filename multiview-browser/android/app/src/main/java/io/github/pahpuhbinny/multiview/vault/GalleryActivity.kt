@@ -39,6 +39,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import io.github.pahpuhbinny.multiview.Prefs
 import io.github.pahpuhbinny.multiview.R
 import io.github.pahpuhbinny.multiview.databinding.ActivityGalleryBinding
@@ -67,7 +69,15 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
     private lateinit var b: ActivityGalleryBinding
     private val prefs by lazy { getSharedPreferences("gallery", Context.MODE_PRIVATE) }
 
+    /** The videos the gallery is showing (after choosing/removing), in order. */
     private var items: List<Vault.Item> = emptyList()
+    /** Every saved video, with your own order applied. */
+    private var allItems: List<Vault.Item> = emptyList()
+    private var orderIds: List<String>? = null
+    /** Which videos to show: "all", "latest" (the newest [count]) or "picked". */
+    private var source = SOURCE_ALL
+    private var pickedIds: List<String> = emptyList()
+    private val hidden = LinkedHashSet<String>()
     private val tilesById = HashMap<String, GalleryTile>()
     private var shown: List<GalleryTile> = emptyList()
     private var selected: GalleryTile? = null
@@ -110,8 +120,7 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
             finish()
             return
         }
-        items = Vault.items()
-        if (items.isEmpty()) {
+        if (Vault.items().isEmpty()) {
             toast("Save some videos to the vault first")
             finish()
             return
@@ -122,12 +131,26 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
         adjustersOn = prefs.getBoolean("adjusters", true)
         loopDefault = prefs.getBoolean("loop", true)
         loadSpans()
-        val order = prefs.getString("order", null)?.split(',')
-        if (order != null) {
-            val pos = order.withIndex().associate { it.value to it.index }
-            items = items.sortedBy { pos[it.id] ?: (-1 - items.indexOf(it)) }
+        orderIds = prefs.getString("order", null)?.split(',')?.filter { it.isNotEmpty() }
+        source = prefs.getString("source", SOURCE_ALL) ?: SOURCE_ALL
+        pickedIds = prefs.getString("picked", "")?.split(',')?.filter { it.isNotEmpty() } ?: emptyList()
+        hidden.addAll(prefs.getStringSet("hidden", emptySet()) ?: emptySet())
+        intent.getStringExtra(EXTRA_SOURCE)?.takeIf { it == SOURCE_LATEST || it == SOURCE_ALL }?.let {
+            source = it
+            prefs.edit().putString("source", it).apply()
         }
-        budget = estimateBudget(items)
+        // Opened from the vault's multi-select: show exactly those videos.
+        intent.getStringArrayExtra(EXTRA_IDS)?.takeIf { it.isNotEmpty() }?.let { ids ->
+            source = SOURCE_PICKED
+            pickedIds = ids.toList()
+            savePicks()
+        }
+        refreshItems()
+        if (items.isEmpty() && source == SOURCE_PICKED) {
+            source = SOURCE_ALL
+            refreshItems()
+        }
+        budget = estimateBudget(Vault.items())
 
         b.canvas.listener = this
         resizePreview = TextView(this).apply {
@@ -198,19 +221,60 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
         }
         b.more.setOnClickListener { showMore(it) }
 
+        val sourceChips = HashMap<String, Chip>()
+        fun sourceChip(key: String, label: String): Chip {
+            val chip = (layoutInflater.inflate(R.layout.item_count_chip, b.sources, false) as Chip).apply {
+                id = View.generateViewId()
+                text = label
+                isCheckable = true
+                isChecked = key == source
+                setOnClickListener {
+                    when {
+                        key == SOURCE_PICKED && (source == SOURCE_PICKED || pickedIds.isEmpty()) -> {
+                            // Tapping "Picked" again, or with nothing picked yet, opens the list.
+                            chooseVideos()
+                        }
+                        source != key -> setSource(key)
+                    }
+                    refreshSourceChips()
+                }
+            }
+            sourceChips[key] = chip
+            b.sources.addView(chip)
+            return chip
+        }
+        sourceChip(SOURCE_ALL, "All videos")
+        sourceChip(SOURCE_LATEST, "Latest downloads")
+        sourceChip(SOURCE_PICKED, "Picked")
+        b.sources.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            text = "Choose videos…"
+            isCheckable = false
+            setChipIconResource(R.drawable.ic_check)
+            setOnClickListener { chooseVideos() }
+        })
+        sourceChipViews = sourceChips
+        refreshSourceChips()
+        b.emptyChoose.setOnClickListener { chooseVideos() }
+        b.emptyAll.setOnClickListener {
+            hidden.clear()
+            saveHidden()
+            setSource(SOURCE_ALL)
+            refreshSourceChips()
+        }
+
         val choices = listOf(2, 4, 8, 16, 24, 0)
         for (n in choices) {
             val chip = (layoutInflater.inflate(R.layout.item_count_chip, b.counts, false) as Chip).apply {
                 id = View.generateViewId()
-                text = if (n == 0) "All (${items.size})" else n.toString()
+                text = if (n == 0) "All" else n.toString()
                 isCheckable = true
                 isChecked = n == count
-                isEnabled = n == 0 || n <= items.size || n == 2
                 setOnClickListener {
                     if (count != n) {
                         count = n
                         page = 0
                         prefs.edit().putInt("count", n).apply()
+                        refreshItems()
                         rebuild(resetZoom = true)
                     }
                 }
@@ -219,7 +283,20 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
         }
     }
 
-    private fun pageCount(): Int = if (count == 0) 1 else max(1, (items.size + count - 1) / count)
+    private var sourceChipViews: Map<String, Chip> = emptyMap()
+
+    private fun refreshSourceChips() {
+        sourceChipViews.forEach { (id, chip) -> chip.isChecked = id == source }
+        sourceChipViews[SOURCE_PICKED]?.text = if (pickedIds.isEmpty()) "Picked" else "Picked (${pickedIds.size})"
+    }
+
+    /** Latest shows the newest [count] videos on one screen; the others page through [count] at a time. */
+    private fun pageSize(): Int = if (source == SOURCE_LATEST) 0 else count
+
+    private fun pageCount(): Int {
+        val size = pageSize()
+        return if (size == 0) 1 else max(1, (items.size + size - 1) / size)
+    }
 
     private fun turnPage(delta: Int) {
         val pages = pageCount()
@@ -229,9 +306,15 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
 
     private fun updateBars() {
         val pages = pageCount()
-        val first = if (count == 0) 1 else page * count + 1
-        val last = if (count == 0) items.size else min(items.size, (page + 1) * count)
-        b.title.text = if (pages > 1) "${getString(R.string.gallery)} · $first–$last of ${items.size}" else getString(R.string.gallery)
+        val size = pageSize()
+        val first = if (size == 0) 1 else page * size + 1
+        val last = if (size == 0) items.size else min(items.size, (page + 1) * size)
+        val label = when (source) {
+            SOURCE_LATEST -> "Latest"
+            SOURCE_PICKED -> "Picked"
+            else -> getString(R.string.gallery)
+        }
+        b.title.text = if (pages > 1) "$label · $first–$last of ${items.size}" else "$label · ${items.size}"
         b.prev.visibility = if (pages > 1) View.VISIBLE else View.GONE
         b.next.visibility = if (pages > 1) View.VISIBLE else View.GONE
         val live = shown.count { it.player != null }
@@ -272,6 +355,8 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
             isCheckable = true
             isChecked = loopDefault
         }
+        p.menu.add(0, 8, 0, "Choose videos…")
+        if (hidden.isNotEmpty() && source != SOURCE_PICKED) p.menu.add(0, 9, 0, "Show ${hidden.size} removed video${if (hidden.size == 1) "" else "s"} again")
         p.menu.add(0, 3, 0, "Shuffle")
         p.menu.add(0, 4, 0, "Newest first")
         p.menu.add(0, 5, 0, "Make all videos the same size")
@@ -291,6 +376,13 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
                 }
                 3 -> reorder(items.shuffled())
                 4 -> reorder(items.sortedByDescending { item -> item.createdAt })
+                8 -> chooseVideos()
+                9 -> {
+                    hidden.clear()
+                    saveHidden()
+                    refreshItems()
+                    rebuild(resetZoom = true)
+                }
                 5 -> {
                     spans.clear()
                     tilesById.values.forEach { t -> t.span = 1 }
@@ -311,16 +403,149 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
     }
 
     private fun reorder(list: List<Vault.Item>) {
-        items = list
-        prefs.edit().putString("order", list.joinToString(",") { it.id }).apply()
+        when (source) {
+            SOURCE_LATEST -> {
+                toast("Latest downloads are always shown newest first")
+                return
+            }
+            SOURCE_PICKED -> {
+                pickedIds = list.map { it.id }
+                savePicks()
+            }
+            else -> {
+                // Videos you've removed from the gallery keep their place after the others.
+                orderIds = list.map { it.id } + allItems.map { it.id }.filter { it in hidden }
+                prefs.edit().putString("order", orderIds!!.joinToString(",")).apply()
+            }
+        }
+        refreshItems()
         page = 0
         rebuild(resetZoom = true)
+    }
+
+    // ------------------------------------------------------------------ choosing and removing videos
+
+    /** Works out which videos the gallery shows from the source, your picks and your removals. */
+    private fun refreshItems() {
+        val vault = Vault.items()
+        val byId = vault.associateBy { it.id }
+        val ids = byId.keys
+        fun toVideos(list: List<Vault.Item>) = list.map { GallerySelection.Video(it.id, it.createdAt) }
+        allItems = GallerySelection.ordered(toVideos(vault), orderIds).mapNotNull { byId[it.id] }
+        items = GallerySelection.visible(toVideos(vault), orderIds, source, pickedIds, hidden, count).mapNotNull { byId[it.id] }
+        // Forget removals and picks of videos that no longer exist.
+        if (hidden.retainAll(ids)) saveHidden()
+        if (pickedIds.any { it !in ids }) {
+            pickedIds = pickedIds.filter { it in ids }
+            savePicks()
+        }
+    }
+
+    private fun setSource(id: String) {
+        source = id
+        page = 0
+        prefs.edit().putString("source", id).apply()
+        refreshItems()
+        rebuild(resetZoom = true)
+    }
+
+    private fun savePicks() {
+        prefs.edit().putString("picked", pickedIds.joinToString(",")).apply()
+    }
+
+    private fun saveHidden() {
+        prefs.edit().putStringSet("hidden", HashSet(hidden)).apply()
+    }
+
+    private fun chooseVideos() {
+        val vault = Vault.items()
+        // Start from what's on screen: your picks, or whatever the gallery currently shows.
+        val start = if (source == SOURCE_PICKED) pickedIds.toSet() else items.map { it.id }.toSet()
+        GalleryPicker.show(this, vault, start) { chosen ->
+            pickedIds = chosen
+            savePicks()
+            setSource(SOURCE_PICKED)
+            refreshSourceChips()
+        }
+    }
+
+    /** Takes a video out of the gallery, without deleting it from the vault. */
+    private fun removeFromGallery(t: GalleryTile) {
+        val id = t.item.id
+        val wasPicked = source == SOURCE_PICKED
+        if (wasPicked) {
+            pickedIds = pickedIds.filter { it != id }
+            savePicks()
+        } else {
+            hidden.add(id)
+            saveHidden()
+        }
+        afterRemoval()
+        Snackbar.make(b.root, "Removed “${t.item.title.take(40)}” from the gallery", Snackbar.LENGTH_LONG)
+            .setAction("Undo") {
+                if (wasPicked) {
+                    pickedIds = pickedIds + id
+                    savePicks()
+                } else {
+                    hidden.remove(id)
+                    saveHidden()
+                }
+                refreshItems()
+                rebuild(resetZoom = false)
+                refreshSourceChips()
+            }
+            .show()
+    }
+
+    private fun afterRemoval() {
+        refreshItems()
+        if (page > 0 && page >= pageCount()) page = pageCount() - 1
+        rebuild(resetZoom = !b.canvas.isZoomedIn())
+        refreshSourceChips()
+    }
+
+    /** Permanently deletes a video from the vault. */
+    private fun deleteFromVault(t: GalleryTile) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Delete from the vault?")
+            .setMessage("“${t.item.title}” will be deleted for good. This can't be undone.\n\nTo only take it out of this gallery, use “Remove from gallery”.")
+            .setPositiveButton(R.string.delete) { _, _ ->
+                val id = t.item.id
+                releasePlayer(t)
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { Vault.delete(applicationContext, id) }
+                    tilesById.remove(id)
+                    spans.remove(id)
+                    hidden.remove(id)
+                    if (Vault.items().isEmpty()) {
+                        toast("The vault is empty now")
+                        finish()
+                        return@launch
+                    }
+                    afterRemoval()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateEmptyState() {
+        val empty = items.isEmpty()
+        b.emptyState.visibility = if (empty) View.VISIBLE else View.GONE
+        if (empty) {
+            b.emptyText.text = when (source) {
+                SOURCE_PICKED -> "No videos picked."
+                else -> "You've removed every video from the gallery."
+            }
+            b.emptyAll.visibility = if (source == SOURCE_PICKED || hidden.isNotEmpty()) View.VISIBLE else View.GONE
+        }
     }
 
     // ------------------------------------------------------------------ tiles
 
     private fun rebuild(resetZoom: Boolean) {
-        val pageItems = if (count == 0) items else items.drop(page * count).take(count)
+        val size = pageSize()
+        val pageItems = if (size == 0) items else items.drop(page * size).take(size)
         val next = pageItems.map { item ->
             tilesById.getOrPut(item.id) {
                 GalleryTile(this, item).also { t ->
@@ -342,13 +567,14 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
         shown.forEach { it.paused = allPaused }
         b.canvas.setTiles(shown, resetZoom)
         b.canvas.post { assignPlayers() }
+        updateEmptyState()
         updateBars()
     }
 
     private fun loadPoster(t: GalleryTile) {
         if (!t.item.hasThumb) return
         lifecycleScope.launch {
-            val sample = if (count == 0 || count > 16) 2 else 1
+            val sample = if (items.size > 16) 2 else 1
             val bmp = withContext(Dispatchers.IO) { Vault.thumbnail(applicationContext, t.item.id, sample) }
             t.setPoster(bmp)
         }
@@ -741,6 +967,8 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
         pm.menu.add(0, 5, 0, "Zoom in on it")
         pm.menu.add(0, 6, 0, "Open in player")
         pm.menu.add(0, 7, 0, "Restart")
+        pm.menu.add(0, 8, 0, getString(R.string.remove_from_gallery))
+        pm.menu.add(0, 9, 0, "Delete from vault…")
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> listen(t)
@@ -753,6 +981,8 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
                     t.player?.seekTo(0)
                     t.positionMs = 0
                 }
+                8 -> removeFromGallery(t)
+                9 -> deleteFromVault(t)
             }
             adjusters[t]?.refresh()
             updateBars()
@@ -829,7 +1059,9 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
         if (t.span < MAX_SPAN) button("Bigger", null) { resize(t, +1) }
         button("Zoom", R.drawable.ic_fullscreen) { b.canvas.zoomTo(t) }
         button("Open", null) { openInPlayer(t) }
-        button("Done", R.drawable.ic_close) { select(null) }
+        button("Remove", R.drawable.ic_close) { select(null); removeFromGallery(t) }
+        button("Delete", R.drawable.ic_delete) { deleteFromVault(t) }
+        button("Done", R.drawable.ic_check) { select(null) }
     }
 
     private fun resize(t: GalleryTile, delta: Int) {
@@ -849,13 +1081,18 @@ class GalleryActivity : AppCompatActivity(), GalleryCanvas.Listener, TileAdjuste
     }
 
     private fun saveSpans() {
-        val ids = items.map { it.id }.toSet()
+        val ids = Vault.items().map { it.id }.toSet()
         val o = JSONObject()
         spans.filterKeys { it in ids }.forEach { (k, v) -> o.put(k, v) }
         prefs.edit().putString("spans", o.toString()).apply()
     }
 
     companion object {
+        const val EXTRA_IDS = "ids"
+        const val EXTRA_SOURCE = "source"
+        const val SOURCE_ALL = GallerySelection.ALL
+        const val SOURCE_LATEST = GallerySelection.LATEST
+        const val SOURCE_PICKED = GallerySelection.PICKED
         const val MAX_SPAN = 4
         private val TILE_SPEEDS = listOf(0.5f, 1f, 1.5f, 2f)
     }

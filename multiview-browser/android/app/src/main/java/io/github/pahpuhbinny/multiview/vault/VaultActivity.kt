@@ -54,6 +54,8 @@ class VaultActivity : AppCompatActivity() {
     private val thumbs = HashMap<String, android.graphics.Bitmap?>()
     private var unlocked = false
     private var exportId: String? = null
+    private var selecting = false
+    private val selectedIds = LinkedHashSet<String>()
     private lateinit var galleryButton: com.google.android.material.button.MaterialButton
 
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("video/*")) { uri ->
@@ -110,6 +112,11 @@ class VaultActivity : AppCompatActivity() {
         col.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(col)
         list.visibility = View.INVISIBLE
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (selecting) stopSelecting() else finish()
+            }
+        })
         unlock()
     }
 
@@ -171,14 +178,69 @@ class VaultActivity : AppCompatActivity() {
         invalidateOptionsMenu()
     }
 
-    private fun openGallery() {
-        startActivity(Intent(this, GalleryActivity::class.java))
+    private fun openGallery(ids: Collection<String>? = null, source: String? = null) {
+        val i = Intent(this, GalleryActivity::class.java)
+        if (!ids.isNullOrEmpty()) i.putExtra(GalleryActivity.EXTRA_IDS, ids.toTypedArray())
+        if (source != null) i.putExtra(GalleryActivity.EXTRA_SOURCE, source)
+        startActivity(i)
     }
 
-    override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
-        if (unlocked && Vault.items().isNotEmpty()) {
+    // ------------------------------------------------------------------ choosing several videos
+
+    private fun startSelecting(first: Vault.Item?) {
+        selecting = true
+        selectedIds.clear()
+        first?.let { selectedIds.add(it.id) }
+        refreshSelection()
+    }
+
+    private fun stopSelecting() {
+        selecting = false
+        selectedIds.clear()
+        refreshSelection()
+    }
+
+    private fun toggleSelected(item: Vault.Item) {
+        if (!selectedIds.add(item.id)) selectedIds.remove(item.id)
+        refreshSelection()
+    }
+
+    private fun refreshSelection() {
+        title = if (selecting) "${selectedIds.size} selected" else getString(R.string.vault)
+        adapter.notifyDataSetChanged()
+        invalidateOptionsMenu()
+    }
+
+    private fun deleteSelected() {
+        val ids = selectedIds.toList()
+        MaterialAlertDialogBuilder(this)
+            .setMessage("Delete ${ids.size} video${if (ids.size == 1) "" else "s"}? This can't be undone.")
+            .setPositiveButton(R.string.delete) { _, _ ->
+                lifecycleScope.launch(Dispatchers.IO) { ids.forEach { Vault.delete(applicationContext, it) } }
+                stopSelecting()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
+        menu.clear()
+        if (!unlocked || Vault.items().isEmpty()) return true
+        if (selecting) {
+            val gallery = menu.add(0, 1, 0, R.string.gallery).setIcon(R.drawable.ic_grid)
+            gallery.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            gallery.isEnabled = selectedIds.isNotEmpty()
+            val delete = menu.add(0, 3, 0, R.string.delete).setIcon(R.drawable.ic_delete)
+            delete.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            delete.isEnabled = selectedIds.isNotEmpty()
+            menu.add(0, 2, 0, "Select all")
+            menu.add(0, 7, 0, "Select newest 8")
+            menu.add(0, 4, 0, R.string.cancel)
+        } else {
             menu.add(0, 1, 0, R.string.gallery).setIcon(R.drawable.ic_grid)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            menu.add(0, 5, 0, "Gallery: latest downloads")
+            menu.add(0, 6, 0, "Select videos…")
         }
         return true
     }
@@ -304,6 +366,7 @@ class VaultActivity : AppCompatActivity() {
                     }
                     h.root.setOnClickListener(null)
                     h.root.setOnLongClickListener(null)
+                    h.root.foreground = null
                 }
                 is Row.Item -> {
                     val it = row.item
@@ -319,11 +382,17 @@ class VaultActivity : AppCompatActivity() {
                     )
                     h.details.text = parts.joinToString(" · ")
                     h.bar.visibility = View.GONE
-                    h.action.text = "⋮"
-                    h.action.contentDescription = "Options"
-                    h.action.setOnClickListener { v -> options(it, v) }
-                    h.root.setOnClickListener { _ -> play(it) }
-                    h.root.setOnLongClickListener { v -> options(it, v); true }
+                    val picked = it.id in selectedIds
+                    h.action.text = if (selecting) (if (picked) "☑" else "☐") else "⋮"
+                    h.action.contentDescription = if (selecting) "Select" else "Options"
+                    h.root.foreground = if (selecting && picked) ContextCompat.getDrawable(this@VaultActivity, R.drawable.bg_tile_focus) else null
+                    h.action.setOnClickListener { v -> if (selecting) toggleSelected(it) else options(it, v) }
+                    h.root.setOnClickListener { _ -> if (selecting) toggleSelected(it) else play(it) }
+                    // Press and hold to start choosing several videos.
+                    h.root.setOnLongClickListener { _ ->
+                        if (selecting) toggleSelected(it) else startSelecting(it)
+                        true
+                    }
                     if (thumbs.containsKey(it.id)) {
                         h.thumb.setImageBitmap(thumbs[it.id])
                     } else {
@@ -345,9 +414,45 @@ class VaultActivity : AppCompatActivity() {
             finish()
             return true
         }
-        if (item.itemId == 1) {
-            openGallery()
-            return true
+        when (item.itemId) {
+            1 -> {
+                if (selecting) {
+                    val ids = selectedIds.toList()
+                    stopSelecting()
+                    openGallery(ids)
+                } else {
+                    openGallery()
+                }
+                return true
+            }
+            2 -> {
+                selectedIds.clear()
+                selectedIds.addAll(Vault.items().map { it.id })
+                refreshSelection()
+                return true
+            }
+            3 -> {
+                deleteSelected()
+                return true
+            }
+            4 -> {
+                stopSelecting()
+                return true
+            }
+            5 -> {
+                openGallery(source = GalleryActivity.SOURCE_LATEST)
+                return true
+            }
+            6 -> {
+                startSelecting(null)
+                return true
+            }
+            7 -> {
+                selectedIds.clear()
+                selectedIds.addAll(Vault.items().take(8).map { it.id })
+                refreshSelection()
+                return true
+            }
         }
         return super.onOptionsItemSelected(item)
     }
