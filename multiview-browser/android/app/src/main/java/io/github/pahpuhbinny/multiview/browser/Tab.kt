@@ -28,6 +28,9 @@ data class FrameMedia(
     val main: MainVideo?,
 )
 
+/** A link and/or picture the user pressed and held on a page. */
+data class LinkTarget(val linkUrl: String?, val imageUrl: String?, val title: String?)
+
 class Tab(val id: Int) {
     lateinit var webView: BrowserWebView
     lateinit var frame: TileFrame

@@ -48,6 +48,7 @@ import com.google.android.material.snackbar.Snackbar
 import io.github.pahpuhbinny.multiview.Prefs
 import io.github.pahpuhbinny.multiview.R
 import io.github.pahpuhbinny.multiview.browser.GroupColors
+import io.github.pahpuhbinny.multiview.browser.LinkTarget
 import io.github.pahpuhbinny.multiview.browser.Tab
 import io.github.pahpuhbinny.multiview.browser.TabGroup
 import io.github.pahpuhbinny.multiview.browser.TabManager
@@ -546,6 +547,56 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
         updateGroupBar()
     }
 
+    override fun onLinkLongPress(tab: Tab, link: LinkTarget) {
+        val url = link.linkUrl
+        val image = link.imageUrl
+        val labels = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+        fun add(label: String, action: () -> Unit) {
+            labels.add(label)
+            actions.add(action)
+        }
+        if (url != null) {
+            val grouped = tabs.groupOf(tab)
+            add(if (grouped != null) "Open in new tab in “${grouped.name}”" else "Open in new tab") {
+                tabs.openLink(tab, url, background = false)
+            }
+            add("Open in background tab") {
+                tabs.openLink(tab, url, background = true)
+                snack("Opened in the background", "Switch") { tabs.tabs.firstOrNull { it.url == url || it.loadingUrl == url }?.let { tabs.focus(it) } }
+            }
+            add("Open in multiview") {
+                if (tabs.openLinkInMultiview(tab, url)) snack("Showing it next to this tab") else snack("Multiview is full (4 tabs)")
+            }
+            val kind = MediaCandidate.kindFor(url)
+            if (kind != null) {
+                val c = MediaCandidate(url, kind, link.title ?: tab.title, tab.url)
+                add("Save video to the vault") { saveVideo(tab, c) }
+                add("Cast video") { castMedia(tab, c) }
+            }
+            add("Copy link address") { copyText("Link", url) }
+            add("Share link") {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null))
+            }
+        }
+        if (image != null) {
+            add("Open picture in new tab") { tabs.openLink(tab, image, background = false) }
+            add("Copy picture address") { copyText("Picture", image) }
+        }
+        if (labels.isEmpty()) return
+        val shown = (url ?: image)!!
+        MaterialAlertDialogBuilder(this)
+            .setTitle(link.title?.take(80) ?: UrlTools.hostOf(shown).ifEmpty { shown.take(60) })
+            .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
+            .show()
+    }
+
+    private fun copyText(label: String, text: String) {
+        getSystemService(android.content.ClipboardManager::class.java)
+            ?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+        snack("$label copied")
+    }
+
     override fun onPopupBlocked(tab: Tab, url: String) {
         snack("Blocked a pop-up to ${UrlTools.hostOf(url)}", "Open") { tabs.newTab(url) }
     }
@@ -645,6 +696,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
         }
         m.add(0, 12, 0, "Reload")
         if (!tab.isBlank) m.add(0, 13, 0, "Share link")
+        if (!tab.isBlank) m.add(0, 19, 0, "Duplicate tab")
         m.add(0, 14, 0, R.string.settings)
         m.add(0, 15, 0, if (Prefs.clearOnExit) "Exit and clear data" else "Exit")
         popup.setOnMenuItemClickListener { item ->
@@ -668,6 +720,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
                     tabs.newTabInGroup(it)
                     focusAddressBar()
                 }
+                19 -> tabs.duplicate(tab)
                 17 -> GroupDialogs.moveTab(this, tabs, tab)
                 18 -> tabs.setGroup(tab, null)
             }

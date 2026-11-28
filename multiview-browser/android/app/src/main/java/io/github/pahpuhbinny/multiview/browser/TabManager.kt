@@ -61,6 +61,8 @@ class TabManager(
         fun onExternalApp(tab: Tab, intent: Intent, fallbackUrl: String?)
         fun onDownloadRequested(tab: Tab, url: String, mimeType: String, contentDisposition: String)
         fun onFileChooser(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean
+        /** You pressed and held a link or picture on the page. */
+        fun onLinkLongPress(tab: Tab, link: LinkTarget)
         fun onProtectedMedia(tab: Tab, request: PermissionRequest)
         fun createStartPage(tab: Tab): View
     }
@@ -246,6 +248,63 @@ class TabManager(
 
     override fun onTileTitle(tab: Tab) {
         if (focused !== tab) focus(tab)
+    }
+
+    // ------------------------------------------------------------------ links in new tabs
+
+    /** What's under your finger after a long press, if it's a link or picture. */
+    private fun handleLongPress(tab: Tab): Boolean {
+        if (tab.interstitial || tab.startPageVisible) return false
+        val hit = tab.webView.hitTestResult
+        val extra = hit.extra
+        when (hit.type) {
+            WebView.HitTestResult.SRC_ANCHOR_TYPE -> {
+                if (!UrlTools.isWeb(extra)) return false
+                // Ask the page for the link's text too, then show the menu.
+                resolveLink(tab, extra, null)
+            }
+            WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                // A picture inside a link (most video thumbnails): the extra is the picture, so ask for the link.
+                resolveLink(tab, null, extra?.takeIf { UrlTools.isWeb(it) })
+            }
+            WebView.HitTestResult.IMAGE_TYPE -> {
+                if (!UrlTools.isWeb(extra)) return false
+                listener.onLinkLongPress(tab, LinkTarget(null, extra, null))
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun resolveLink(tab: Tab, knownUrl: String?, imageUrl: String?) {
+        val reply = Handler(Looper.getMainLooper()) { m ->
+            val url = m.data?.getString("url")?.takeIf { UrlTools.isWeb(it) } ?: knownUrl
+            val title = m.data?.getString("title")?.takeIf { it.isNotBlank() }
+            if (url != null || imageUrl != null) listener.onLinkLongPress(tab, LinkTarget(url, imageUrl, title))
+            true
+        }
+        tab.webView.requestFocusNodeHref(reply.obtainMessage())
+    }
+
+    /** Opens [url] in a new tab next to [from], in its group. */
+    fun openLink(from: Tab, url: String, background: Boolean): Tab =
+        newTab(url, focus = !background, index = tabs.indexOf(from) + 1, group = groupOf(from))
+
+    fun duplicate(tab: Tab): Tab {
+        val url = tab.errorFor ?: tab.url
+        return newTab(if (tab.isBlank) null else url, focus = true, index = tabs.indexOf(tab) + 1, group = groupOf(tab))
+    }
+
+    /** Opens [url] in a new tab and shows it beside [from] in multiview. False if multiview is full. */
+    fun openLinkInMultiview(from: Tab, url: String): Boolean {
+        val needed = if (from.id in multiviewIds) 1 else 2
+        if (multiviewIds.size + needed > MAX_TILES) return false
+        val t = newTab(url, focus = false, index = tabs.indexOf(from) + 1, group = groupOf(from))
+        multiviewIds.add(from.id)
+        multiviewIds.add(t.id)
+        focused = from
+        enterMultiview()
+        return true
     }
 
     // ------------------------------------------------------------------ tab groups
@@ -587,6 +646,7 @@ class TabManager(
         }
         wv.webViewClient = PageClient(this, tab)
         wv.webChromeClient = ChromeClient(this, tab)
+        wv.setOnLongClickListener { handleLongPress(tab) }
         wv.setDownloadListener { url, _, disposition, mime, _ ->
             listener.onDownloadRequested(tab, url, mime ?: "", disposition ?: "")
         }
@@ -662,7 +722,6 @@ class TabManager(
     internal fun onPageStarted(tab: Tab, url: String) {
         val isBlocked = url == tab.blockedMainUrl && url.isNotEmpty()
         tab.resetPage()
-        tab.checkFirstNav = false
         if (tab.errorFor != null && (url.startsWith("about:") || url.startsWith("data:"))) {
             tab.interstitial = true
         } else {
