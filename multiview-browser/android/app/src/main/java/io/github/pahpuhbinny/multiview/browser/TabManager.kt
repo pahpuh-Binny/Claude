@@ -32,6 +32,8 @@ import androidx.webkit.WebViewFeature
 import io.github.pahpuhbinny.multiview.Prefs
 import io.github.pahpuhbinny.multiview.R
 import io.github.pahpuhbinny.multiview.download.MediaCandidate
+import io.github.pahpuhbinny.multiview.ext.ExtensionHost
+import io.github.pahpuhbinny.multiview.ext.ExtensionManager
 import io.github.pahpuhbinny.multiview.media.PlaybackHub
 import io.github.pahpuhbinny.multiview.security.ContentBlocker
 import org.json.JSONException
@@ -63,6 +65,12 @@ class TabManager(
         fun onFileChooser(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean
         /** You pressed and held a link or picture on the page. */
         fun onLinkLongPress(tab: Tab, link: LinkTarget)
+        /** A userscript asked to show a notification. */
+        fun onExtNotification(tab: Tab, extName: String, title: String, text: String)
+        /** The commands userscripts added to the menu for this page changed. */
+        fun onExtCommandsChanged(tab: Tab)
+        /** You opened a link to a userscript (.user.js) or an extension package. */
+        fun onInstallRequested(tab: Tab, url: String)
         fun onProtectedMedia(tab: Tab, request: PermissionRequest)
         fun createStartPage(tab: Tab): View
     }
@@ -90,6 +98,8 @@ class TabManager(
     private val main = Handler(Looper.getMainLooper())
     private val webViewUa: String by lazy { WebSettings.getDefaultUserAgent(activity) }
     private var cachedScript: String? = null
+    private var cachedExtScripts: List<String>? = null
+    val extHost: ExtensionHost by lazy { ExtensionHost(activity, this) }
     private var mediaPosted = false
 
     init {
@@ -537,6 +547,11 @@ class TabManager(
             listener.onTabUpdated(tab)
             return
         }
+        // A userscript address offers to install it, whether it came from a link or the address bar.
+        if (UrlTools.isUserscriptUrl(target)) {
+            listener.onInstallRequested(tab, target)
+            return
+        }
         val host = UrlTools.hostOf(target)
         if (target.startsWith("http://", true) && Prefs.httpsOnly &&
             Uri.parse(target).host?.lowercase(Locale.ROOT) !in httpAllowed
@@ -611,6 +626,7 @@ class TabManager(
         } catch (e: Exception) {
         }
         tab.scriptHandler = null
+        removeExtScripts(tab)
         tab.frames.clear()
         wv.stopLoading()
         wv.webChromeClient = null
@@ -656,6 +672,13 @@ class TabManager(
                 if (data != null) onBridge(tab, data, isMainFrame, replyProxy)
             }
         }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            // A separate message object for extensions, so the browser's own never carries their requests.
+            WebViewCompat.addWebMessageListener(wv, Prefs.extBridgeName, setOf("*")) { _, message, _, _, replyProxy ->
+                val data = message.data
+                if (data != null) extHost.onMessage(tab, data, replyProxy)
+            }
+        }
         installScript(tab)
     }
 
@@ -676,11 +699,50 @@ class TabManager(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             tab.scriptHandler = WebViewCompat.addDocumentStartJavaScript(tab.webView, script(), setOf("*"))
         }
+        installExtScripts(tab)
     }
+
+    // ------------------------------------------------------------------ extensions
+
+    private fun removeExtScripts(tab: Tab) {
+        for (h in tab.extHandlers) {
+            try {
+                h.remove()
+            } catch (e: Exception) {
+            }
+        }
+        tab.extHandlers.clear()
+    }
+
+    /** One document-start script per script of every enabled extension, each separate so one can't break another. */
+    private fun installExtScripts(tab: Tab) {
+        removeExtScripts(tab)
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+        ) return
+        val scripts = cachedExtScripts ?: ExtensionManager.scripts().also { cachedExtScripts = it }
+        for (s in scripts) {
+            try {
+                tab.extHandlers.add(WebViewCompat.addDocumentStartJavaScript(tab.webView, s, setOf("*")))
+            } catch (e: Exception) {
+                // One script that the browser can't take doesn't stop the rest.
+            }
+        }
+    }
+
+    /** Installed, removed or switched-off extensions take effect on pages loaded from now on. */
+    fun refreshExtensions() {
+        cachedExtScripts = null
+        for (t in tabs) installExtScripts(t)
+    }
+
+    fun extensionsNeedSupport(): Boolean =
+        !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
 
     /** Re-reads settings after you change them. Pages pick up script changes when reloaded. */
     fun applySettings() {
         cachedScript = null
+        cachedExtScripts = null
         CookieManager.getInstance().setAcceptCookie(true)
         for (t in tabs) {
             applyMutableSettings(t)

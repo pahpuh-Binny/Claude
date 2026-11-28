@@ -91,6 +91,22 @@ object UrlTools {
         return url
     }
 
+    /** A link straight to a userscript. */
+    fun isUserscriptUrl(url: String): Boolean =
+        try {
+            Uri.parse(url).path?.lowercase(Locale.ROOT)?.endsWith(".user.js") == true
+        } catch (e: Exception) {
+            false
+        }
+
+    /** A link to something that can be installed as an extension or userscript. */
+    fun isInstallableUrl(url: String): Boolean =
+        isUserscriptUrl(url) || try {
+            Uri.parse(url).path?.lowercase(Locale.ROOT)?.let { it.endsWith(".crx") || it.endsWith(".xpi") } == true
+        } catch (e: Exception) {
+            false
+        }
+
     fun isWeb(url: String?): Boolean = url != null && (URLUtil.isHttpsUrl(url) || URLUtil.isHttpUrl(url))
 
     /** Approximate "registrable domain" (example.co.uk, example.com) for first/third-party checks. */

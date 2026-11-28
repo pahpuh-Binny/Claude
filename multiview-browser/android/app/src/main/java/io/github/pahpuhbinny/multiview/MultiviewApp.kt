@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.pahpuhbinny.multiview.cast.CastSupport
+import io.github.pahpuhbinny.multiview.ext.ExtensionManager
 import io.github.pahpuhbinny.multiview.security.ContentBlocker
 import io.github.pahpuhbinny.multiview.security.FilterLists
 
@@ -17,6 +18,7 @@ class MultiviewApp : Application() {
         Prefs.init(this)
         createChannels()
         ContentBlocker.loadAsync(this)
+        ExtensionManager.init(this)
         if (Prefs.autoUpdateFilters) FilterLists.updateIfStale(this)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.START_SAFE_BROWSING)) {
             WebViewCompat.startSafeBrowsing(this) { }

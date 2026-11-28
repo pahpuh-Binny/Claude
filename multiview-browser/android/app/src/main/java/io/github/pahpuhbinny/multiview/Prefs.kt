@@ -49,6 +49,9 @@ object Prefs {
     val restoreTabs get() = b("restore_tabs", true)
     val groupBar get() = b("group_bar", true)
 
+    // Extensions
+    val extensionsEnabled get() = b("extensions_enabled", true)
+
     /** Sites where you've switched ad and tracker blocking off. */
     var allowlist: Set<String>
         get() = sp.getStringSet("allowlist", emptySet()) ?: emptySet()
@@ -72,6 +75,16 @@ object Prefs {
             val bytes = ByteArray(6).also { SecureRandom().nextBytes(it) }
             val name = "_" + bytes.joinToString("") { "%02x".format(it) }
             sp.edit().putString("bridge_name", name).apply()
+            return name
+        }
+
+    /** Like [bridgeName], but for the extension runtime's own message object. */
+    val extBridgeName: String
+        get() {
+            sp.getString("ext_bridge_name", null)?.let { return it }
+            val bytes = ByteArray(6).also { SecureRandom().nextBytes(it) }
+            val name = "_" + bytes.joinToString("") { "%02x".format(it) }
+            sp.edit().putString("ext_bridge_name", name).apply()
             return name
         }
 

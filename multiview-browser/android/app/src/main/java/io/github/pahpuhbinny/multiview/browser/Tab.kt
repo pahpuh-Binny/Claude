@@ -31,6 +31,15 @@ data class FrameMedia(
 /** A link and/or picture the user pressed and held on a page. */
 data class LinkTarget(val linkUrl: String?, val imageUrl: String?, val title: String?)
 
+/** A command a userscript added to the Multiview menu with GM_registerMenuCommand. */
+class ExtCommand(
+    val extId: String,
+    val extName: String,
+    val id: String,
+    val label: String,
+    val proxy: JavaScriptReplyProxy,
+)
+
 class Tab(val id: Int) {
     lateinit var webView: BrowserWebView
     lateinit var frame: TileFrame
@@ -65,12 +74,21 @@ class Tab(val id: Int) {
     var errorFor: String? = null
     var upgradeAttempts = 0
     var scriptHandler: ScriptHandler? = null
+    /** The document-start scripts of the installed extensions, one per script. */
+    val extHandlers = ArrayList<ScriptHandler>()
     var startPageVisible = false
     /** The tab group this tab is in (0 = none). */
     var groupId = 0
     /** Its group's colour, or 0 when ungrouped (kept in sync by TabManager). */
     var groupColor = 0
     val createdAt = System.currentTimeMillis()
+
+    /** Names of the extensions running on this page, and what they've asked for (reset on each page). */
+    val extRan = LinkedHashSet<String>()
+    val extCommands = ArrayList<ExtCommand>()
+    var extTabsOpened = 0
+    var extClips = 0
+    var extNotes = 0
 
     val frames = LinkedHashMap<JavaScriptReplyProxy, FrameMedia>()
     val candidates = LinkedHashMap<String, MediaCandidate>()
@@ -116,6 +134,11 @@ class Tab(val id: Int) {
     }
 
     fun resetPage() {
+        extRan.clear()
+        extCommands.clear()
+        extTabsOpened = 0
+        extClips = 0
+        extNotes = 0
         frames.clear()
         candidates.clear()
         blockedCount = 0

@@ -15,10 +15,12 @@ A private Android browser built for watching videos. Videos keep playing when yo
 | **Tracker protection** | Third-party cookies are blocked. Tracking codes (`utm_`, `fbclid`, `gclid` and others) are removed from links. Sites receive Global Privacy Control and Do Not Track signals. Ad-attribution reporting is turned off, and pages get a generic Chrome user agent instead of the one that identifies your phone model and the app. |
 | **Search, SafeSearch off** | Choose DuckDuckGo (default), Brave Search, Startpage, Qwant, Google or Bing. SafeSearch is always off. Nothing is sent while you type (no search suggestions), and searches aren't saved. |
 | **Saving videos (the vault)** | When a page has a video file or stream, the download button appears in the address bar. See [How saved videos are kept safe](#how-saved-videos-are-kept-safe). |
-| **Vault gallery** | Watch your saved videos together as a video wall: 2, 4, 8, 16, 24 or all of them at once, with pages when there are more. Pinch to zoom, drag or fling to move around, and double-tap a video to zoom in on it. Every video has its own controls: play/pause, sound on/off, volume, a seek bar, speed (0.5–2×), loop on/off and a menu. Drag a video's ◢ corner to resize it (1×1 up to 4×4 tiles), and the others flow around it. Tap a video to hear only that one. Sizes, order (newest first or shuffled) and crop-or-fit are remembered. |
+| **Vault gallery** | Watch your saved videos together as a video wall: 2, 4, 8, 16, 24 or all of them at once, with pages when there are more. Pinch to zoom, drag or fling to move around, and double-tap a video to zoom in on it. Every video has its own controls: play/pause, sound on/off, volume, a seek bar, speed (0.5–2×), loop on/off and a menu. Drag a video's ◢ corner to resize it (1×1 up to 4×4 tiles), and the others flow around it. Tap a video to hear only that one. Sizes, order (newest first or shuffled) and crop-or-fit are remembered. **Choose what it shows:** all videos, just the **latest downloads** (the newest 2, 4, 8, 16, 24 or all), or **picked videos** from a checklist with pictures. **Remove from gallery** takes a video out of the wall without deleting it (with undo, and "show removed videos again"); **Delete from vault** is separate and asks first. In the vault list, press and hold to select several videos and open just those in the gallery. |
 | **Vault player (VLC-style)** | Your saved videos play as a playlist, with **previous / next**, back and forward 10 s, and a back button. Swipe gestures work like VLC: **left side up/down = brightness**, **right side up/down = volume** (past 100% it boosts up to 200%), **sideways = seek** with a preview, **double-tap left/right = back/forward 10 s** (keep tapping to go further), double-tap the middle = play/pause, **hold = 2× speed**, **pinch = crop/fit**. It also has a speed menu (0.25×–4×), **loop** (off, all videos, this video), an **A–B loop** for repeating a section, aspect modes (fit, crop, stretch), a rotation lock and a **controls lock**. Each video resumes where you left it. |
 | **Cast** | Send a page's video to a Chromecast or Google TV, starting where you were. For sites that don't expose a video file (YouTube, Netflix…), **Mirror screen** opens Android's screen casting. |
 | **Tab groups** | Put tabs in named, coloured groups, for example "Sports", "Music" or "Watch later". In the tab overview, groups appear as sections you can collapse. From a group's menu you can **watch it together** in multiview, pause, play, mute or unmute the whole group, open a new tab in it, rename or recolour it, save it as a session, ungroup it or close it. While you're in a grouped tab, a bar under the address bar lists the group's tabs so you can switch between them in one tap. Links that a grouped tab opens in a new tab join its group. |
+| **Open links in new tabs** | Press and hold a link or video thumbnail for a menu: **open in a new tab** (in the same tab group), **open in the background**, **open in multiview**, copy or share the link, and, when it points at a video file, **save it to the vault** or **cast it**. Pictures can be opened or copied too. **Menu → Duplicate tab** copies the current page. |
+| **Extensions** | Install **userscripts** (the kind Tampermonkey and Violentmonkey run) and the in-page part of **Chrome-style extensions**. See [Extensions](#extensions) for exactly what works and what doesn't. |
 | **Sessions** | Save your open tabs, including their groups, which ones were in multiview and where each video was, as a named session with a preview picture. Reopen it later, replacing or adding to your tabs. Your tabs are also reopened automatically when the app starts (you can turn this off). |
 | **Bookmarks with video previews** | Bookmarking a page with a playing video records a few seconds of the video as a short moving preview. The bookmark also remembers your position in the video, and opening it later continues from there. Bookmarks show as animated cards in the Bookmarks screen and on the new-tab page. |
 
@@ -54,7 +56,22 @@ Needs Android 8.0 or newer. Casting needs Google Play services; everything else 
 - **Save a video:** tap the download button in the address bar, then **Save to vault**. Progress shows in the notification and in **Menu → Downloads vault**.
 - **Gallery:** in **Menu → Downloads vault**, tap **Gallery** and pick how many videos to show. Use the controls along the bottom of each video, or drag its ◢ corner to resize it. Tap a video to listen to only that one (tap again to mute it). Turning up a video's volume adds it to what you hear. The sliders button in the top bar shows or hides the per-video controls. ⋮ → **Loop every video** sets looping for all of them. The ⛶ button hides the top bar; tap an empty spot to bring it back.
 - **Player:** tap a saved video. Tap the screen to show the controls. For the **A–B loop**, press **A–B** at the start of the part to repeat, then again at its end; a third press turns it off. The **lock** button stops accidental touches; tap the screen, then the lock, to unlock.
+- **Open a link in a new tab:** press and hold it. In multiview, "Open in multiview" puts the page beside the one you're on (up to 4).
+- **Extensions:** **Menu → Extensions**. Open a link that ends in `.user.js` to install a userscript (you'll see what it can do, and can view its code, before you agree).
 - **Cast:** tap the download button and choose **Cast**, or use the cast icon (it appears when a TV is on your Wi-Fi).
+
+## Extensions
+
+Android's browser engine (WebView) **can't run real Chrome or Firefox extensions**: there's no extension system in it, only in the full Chrome and Firefox apps. So Multiview does the part that can work inside a web page:
+
+- **Userscripts** (`.user.js`, Tampermonkey/Violentmonkey style): `@match`, `@include`, `@exclude`, `@run-at`, `@noframes`, `@require` (with `#sha256=` checks), `@resource`, `@connect`, `@grant`, and these APIs: `GM_info`, `GM_getValue`/`setValue`/`deleteValue`/`listValues`, `GM_addValueChangeListener` (this page only), `GM_addStyle`, `GM_xmlhttpRequest`, `GM_openInTab`, `GM_setClipboard`, `GM_registerMenuCommand` (shown under **Menu → Extension commands**), `GM_getResourceText`/`URL`, `GM_notification`, `GM_log`, and the `GM.*` promise versions. `GM_download` is refused: downloads in Multiview go through the encrypted vault.
+- **Chrome-style extensions** (`.zip`, `.crx`, `.xpi`): their **content scripts** and stylesheets, with a small `chrome.*` / `browser.*`: `storage` (local, sync and session, kept on this phone only), `runtime.getURL`/`getManifest`/`id`, `i18n.getMessage` (translations from `_locales`), and files listed in `web_accessible_resources`.
+- **Not supported:** background pages and service workers, toolbar buttons and popups, settings pages, keyboard shortcuts, and APIs like `tabs`, `webRequest`, `declarativeNetRequest`, `cookies` and `history`. Extensions that are mostly one of those (for example ad blockers like uBlock Origin, or password managers) won't work. Multiview tells you what an extension uses that it can't run before you install it, and refuses extensions that have nothing to run in pages.
+- Scripts run in the page's own JavaScript context (WebView has no separate "isolated world"), so a script can see and be seen by the page's own scripts, and `unsafeWindow` is just `window`.
+
+**Safety.** Scripts can read and change everything on the pages they run on, including what you type, so only install ones you trust. Before installing, Multiview shows the sites it runs on (with a warning if that's every site), what it may do, anything it can't run, and lets you read the code. Beyond the page itself, a script can only do what it asked for when installed, and this is re-checked in the app, not just in the page: web requests go only to the sites in its `@connect` list, over HTTPS, with **no cookies** sent, never to ad/tracker/malware hosts or to addresses on your own network, and with size and rate limits; scripts can't set `Cookie`, `Host` or similar headers. Each script has its own secret that the app checks on every message, so a web page can't pretend to be a script. Packages are unpacked with path and size checks, and every script runs separately, so one broken script can't stop the others. Turn everything off at once with **Settings → Allow extensions**.
+
+Extensions need an up-to-date Android System WebView. Installing from a link only accepts HTTPS addresses.
 
 ## Good to know
 
@@ -76,10 +93,11 @@ export ANDROID_HOME=/path/to/android-sdk
 ./gradlew assembleRelease     # APK: android/app/build/outputs/apk/release/app-release.apk
 ```
 
-The page-script tests run in headless Chromium:
+The page-script tests run in headless Chromium. `ext-e2e.js` runs the scripts the app itself generates, so run the Gradle unit tests first:
 
 ```sh
-cd tests/page-script
+cd android && ./gradlew testDebugUnitTest      # also writes app/build/ext-samples
+cd ../tests/page-script
 npm install && npx playwright install chromium && npm test
 ```
 
@@ -97,11 +115,13 @@ android/app/src/main/
   java/.../media/            Background playback service and notification
   java/.../download/         Video saving: downloader, HLS, clean-file rebuild
   java/.../vault/            Encrypted storage, vault screen, gallery (video wall) and player
+  java/.../ext/              Userscripts and extensions: parsing, install, storage, network policy, page bridge
+  assets/js/ext-unit.js      Runtime that runs one userscript or extension script inside a page
   java/.../cast/             Chromecast
   java/.../data/             Bookmarks, sessions and preview capture
   java/.../ui/               Screens: browser, tabs, bookmarks, sessions, settings
 android/app/src/test/        Unit tests (blocklists, HLS, file checks, encryption, tab groups, sessions, gallery grid)
-tests/page-script/           Chromium tests for inject.js
+tests/page-script/           Chromium tests for inject.js and the extension runtime (test.js, ext-test.js, ext-e2e.js)
 ```
 
 Blocklists downloaded at runtime belong to their authors: StevenBlack hosts (MIT), EasyList and EasyPrivacy (GPLv3 / CC BY-SA 3.0), URLhaus by abuse.ch (CC0), and malware-filter phishing list (CC0/MIT). They're fetched by the app on your phone, not bundled.

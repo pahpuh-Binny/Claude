@@ -3,7 +3,10 @@
   "private": true,
   "description": "Tests for the script Multiview injects into web pages",
   "scripts": {
-    "test": "node test.js"
+    "test": "node test.js && node ext-test.js && node ext-e2e.js",
+    "test:ext": "node ext-test.js",
+    "test:page": "node test.js",
+    "test:e2e": "node ext-e2e.js"
   },
   "devDependencies": {
     "playwright": "1.48.2"

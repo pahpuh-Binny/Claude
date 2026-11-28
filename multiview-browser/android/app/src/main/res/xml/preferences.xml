@@ -142,6 +142,19 @@
             app:title="Hide downloads from screenshots and recent apps" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="Extensions" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="extensions_enabled"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="Allow extensions"
+            app:summary="Userscripts and the in-page part of Chrome extensions. Turn off to stop every extension at once" />
+        <Preference
+            app:key="manage_extensions"
+            app:iconSpaceReserved="false"
+            app:title="Manage extensions" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="Tabs" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             app:key="restore_tabs"

@@ -79,6 +79,10 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
+            findPreference<Preference>("manage_extensions")?.setOnPreferenceClickListener {
+                startActivity(android.content.Intent(ctx, io.github.pahpuhbinny.multiview.ext.ExtensionsActivity::class.java))
+                true
+            }
             findPreference<Preference>("clear_now")?.setOnPreferenceClickListener {
                 CookieManager.getInstance().removeAllCookies(null)
                 CookieManager.getInstance().flush()

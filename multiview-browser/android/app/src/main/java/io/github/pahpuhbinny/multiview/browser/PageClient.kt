@@ -13,6 +13,9 @@ import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewFeature
 import io.github.pahpuhbinny.multiview.Prefs
 import io.github.pahpuhbinny.multiview.download.MediaCandidate
+import io.github.pahpuhbinny.multiview.ext.ExtensionManager
+import io.github.pahpuhbinny.multiview.ext.ExtensionStore
+import io.github.pahpuhbinny.multiview.ext.UnitScript
 import io.github.pahpuhbinny.multiview.security.ContentBlocker
 import java.io.ByteArrayInputStream
 import java.util.Locale
@@ -31,6 +34,11 @@ class PageClient(private val m: TabManager, private val tab: Tab) : WebViewClien
             "http", "https" -> {
                 if (!request.isForMainFrame) return false
                 val isGet = request.method.equals("GET", ignoreCase = true)
+                // A link to a userscript offers to install it instead of showing its code.
+                if (isGet && UrlTools.isUserscriptUrl(url)) {
+                    m.listener.onInstallRequested(tab, url)
+                    return true
+                }
                 if (scheme == "http" && Prefs.httpsOnly && isGet &&
                     request.url.host?.lowercase(Locale.ROOT) !in m.httpAllowed
                 ) {
@@ -63,6 +71,7 @@ class PageClient(private val m: TabManager, private val tab: Tab) : WebViewClien
         val scheme = uri.scheme ?: return null
         if (scheme != "http" && scheme != "https") return null
         val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+        if (host.endsWith(UnitScript.RESOURCE_HOST_SUFFIX)) return extensionFile(host, uri.path)
         if (request.isForMainFrame) {
             val url = uri.toString()
             tab.loadingUrl = url
@@ -83,6 +92,20 @@ class PageClient(private val m: TabManager, private val tab: Tab) : WebViewClien
         }
         MediaCandidate.kindFor(uri)?.let { m.onNetworkMedia(tab, uri.toString(), it) }
         return null
+    }
+
+    /** Files an extension lets pages load, served from the phone (nothing goes on the network). */
+    private fun extensionFile(host: String, path: String?): WebResourceResponse {
+        val id = host.removeSuffix(UnitScript.RESOURCE_HOST_SUFFIX)
+        val file = if (ExtensionStore.validId(id)) ExtensionManager.resource(id, path.orEmpty()) else null
+        if (file == null) {
+            return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        }
+        val text = file.first.startsWith("text/") || file.first == "application/json" || file.first == "image/svg+xml"
+        return WebResourceResponse(
+            file.first, if (text) "utf-8" else null, 200, "OK",
+            mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-store"), ByteArrayInputStream(file.second)
+        )
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {

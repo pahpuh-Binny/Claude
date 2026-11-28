@@ -63,6 +63,9 @@ import io.github.pahpuhbinny.multiview.data.Store
 import io.github.pahpuhbinny.multiview.databinding.ActivityMainBinding
 import io.github.pahpuhbinny.multiview.download.Downloads
 import io.github.pahpuhbinny.multiview.download.MediaCandidate
+import io.github.pahpuhbinny.multiview.ext.ExtensionInstaller
+import io.github.pahpuhbinny.multiview.ext.ExtensionManager
+import io.github.pahpuhbinny.multiview.ext.ExtensionsActivity
 import io.github.pahpuhbinny.multiview.media.PlaybackHub
 import io.github.pahpuhbinny.multiview.security.ContentBlocker
 import io.github.pahpuhbinny.multiview.vault.VaultActivity
@@ -113,6 +116,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
     }
 
     private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> settingsDirty = true }
+    private val extensionsListener: () -> Unit = { if (::tabs.isInitialized) tabs.refreshExtensions() }
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -123,6 +127,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
         tabs = TabManager(this, b.tiles, this)
         if (Prefs.clearOnExit) tabs.clearBrowsingData()
         Prefs.prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        ExtensionManager.addListener(extensionsListener)
 
         setUpToolbar()
         setUpBack()
@@ -169,6 +174,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
 
     override fun onDestroy() {
         Prefs.prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+        ExtensionManager.removeListener(extensionsListener)
         if (isFinishing) {
             if (Prefs.clearOnExit) tabs.clearBrowsingData()
             tabs.closeAll()
@@ -591,6 +597,30 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
             .show()
     }
 
+    override fun onExtNotification(tab: Tab, extName: String, title: String, text: String) {
+        snack((listOf(title, text).filter { it.isNotBlank() }.joinToString(": ").ifEmpty { "Notification" }) + " · $extName")
+    }
+
+    override fun onExtCommandsChanged(tab: Tab) {}
+
+    override fun onInstallRequested(tab: Tab, url: String) {
+        ExtensionInstaller.offerFromUrl(this, url) { afterInstall() }
+    }
+
+    private fun afterInstall() {
+        val t = tabs.focused
+        if (t != null && !t.isBlank) snack("Reload this page to use it", "Reload") { tabs.reload(t) }
+    }
+
+    private fun showExtensionCommands(tab: Tab) {
+        val cmds = tab.extCommands.toList()
+        if (cmds.isEmpty()) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Extension commands")
+            .setItems(cmds.map { "${it.label}  ·  ${it.extName}" }.toTypedArray()) { _, which -> tabs.extHost.runCommand(cmds[which]) }
+            .show()
+    }
+
     private fun copyText(label: String, text: String) {
         getSystemService(android.content.ClipboardManager::class.java)
             ?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
@@ -622,6 +652,10 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
     }
 
     override fun onDownloadRequested(tab: Tab, url: String, mimeType: String, contentDisposition: String) {
+        if (UrlTools.isInstallableUrl(url) || mimeType == "application/x-chrome-extension" || mimeType == "application/x-xpinstall") {
+            ExtensionInstaller.offerFromUrl(this, url) { afterInstall() }
+            return
+        }
         val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
         val isVideo = mimeType.startsWith("video/") || MediaCandidate.kindFor(url) != null ||
             name.substringAfterLast('.', "").lowercase() in setOf("mp4", "m4v", "webm", "mov", "m3u8")
@@ -697,6 +731,8 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
         m.add(0, 12, 0, "Reload")
         if (!tab.isBlank) m.add(0, 13, 0, "Share link")
         if (!tab.isBlank) m.add(0, 19, 0, "Duplicate tab")
+        m.add(0, 20, 0, R.string.extensions)
+        if (tab.extCommands.isNotEmpty()) m.add(0, 21, 0, "Extension commands (${tab.extCommands.size})")
         m.add(0, 14, 0, R.string.settings)
         m.add(0, 15, 0, if (Prefs.clearOnExit) "Exit and clear data" else "Exit")
         popup.setOnMenuItemClickListener { item ->
@@ -721,6 +757,8 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
                     focusAddressBar()
                 }
                 19 -> tabs.duplicate(tab)
+                20 -> startActivity(Intent(this, ExtensionsActivity::class.java))
+                21 -> showExtensionCommands(tab)
                 17 -> GroupDialogs.moveTab(this, tabs, tab)
                 18 -> tabs.setGroup(tab, null)
             }
@@ -761,6 +799,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
             else -> col.addView(line("⚠ Not secure: this page isn't encrypted (HTTP)", R.color.warn))
         }
         col.addView(line("${tab.blockedCount} ads, trackers and threats blocked on this page"))
+        if (tab.extRan.isNotEmpty()) col.addView(line("🧩 Running here: " + tab.extRan.joinToString(", ")))
         if (tab.popupsBlocked > 0) col.addView(line("${tab.popupsBlocked} pop-ups or app launches blocked"))
         col.addView(
             line(
