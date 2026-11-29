@@ -53,6 +53,7 @@ import io.github.pahpuhbinny.multiview.browser.Tab
 import io.github.pahpuhbinny.multiview.browser.TabGroup
 import io.github.pahpuhbinny.multiview.browser.TabManager
 import io.github.pahpuhbinny.multiview.browser.UrlTools
+import io.github.pahpuhbinny.multiview.car.Car
 import io.github.pahpuhbinny.multiview.cast.CastSupport
 import io.github.pahpuhbinny.multiview.data.Bookmark
 import io.github.pahpuhbinny.multiview.data.Capture
@@ -579,6 +580,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
                 val c = MediaCandidate(url, kind, link.title ?: tab.title, tab.url)
                 add("Save video to the vault") { saveVideo(tab, c) }
                 add("Cast video") { castMedia(tab, c) }
+                add("Send to car") { sendToCar(tab, c) }
             }
             add("Copy link address") { copyText("Link", url) }
             add("Share link") {
@@ -731,6 +733,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
         m.add(0, 12, 0, "Reload")
         if (!tab.isBlank) m.add(0, 13, 0, "Share link")
         if (!tab.isBlank) m.add(0, 19, 0, "Duplicate tab")
+        m.add(0, 22, 0, R.string.car)
         m.add(0, 20, 0, R.string.extensions)
         if (tab.extCommands.isNotEmpty()) m.add(0, 21, 0, "Extension commands (${tab.extCommands.size})")
         m.add(0, 14, 0, R.string.settings)
@@ -758,6 +761,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
                 }
                 19 -> tabs.duplicate(tab)
                 20 -> startActivity(Intent(this, ExtensionsActivity::class.java))
+                22 -> startActivity(Intent(this, CarActivity::class.java))
                 21 -> showExtensionCommands(tab)
                 17 -> GroupDialogs.moveTab(this, tabs, tab)
                 18 -> tabs.setGroup(tab, null)
@@ -848,7 +852,7 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
     private fun showMediaSheet() {
         val tab = tabs.focused ?: return
         tabs.requestReport(tab)
-        MediaSheet(this, tab, onSave = { saveVideo(tab, it) }, onCast = { castMedia(tab, it) }, onMirror = { mirrorScreen() }).show()
+        MediaSheet(this, tab, onSave = { saveVideo(tab, it) }, onCast = { castMedia(tab, it) }, onCar = { sendToCar(tab, it) }, onMirror = { mirrorScreen() }).show()
     }
 
     private fun saveVideo(tab: Tab, c: MediaCandidate) {
@@ -881,6 +885,19 @@ class MainActivity : AppCompatActivity(), TabManager.Listener {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    /** Adds a video from the page to the playlist the car plays from. */
+    private fun sendToCar(tab: Tab, c: MediaCandidate) {
+        if (c.kind != MediaCandidate.Kind.FILE) {
+            snack("Streams can't be sent straight to the car. Save it to the vault first, then send it from there.")
+            return
+        }
+        if (Car.addWeb(c, tab.webView.settings.userAgentString, tab.url)) {
+            snack("Added to the car playlist", "Open") { startActivity(Intent(this, CarActivity::class.java)) }
+        } else {
+            snack("Couldn't add it to the car playlist")
+        }
     }
 
     private fun castMedia(tab: Tab, c: MediaCandidate) {

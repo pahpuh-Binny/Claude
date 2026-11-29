@@ -33,6 +33,10 @@ class MultiviewApp : Application() {
                 .apply { setShowBadge(false) }
         )
         nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_CAR, "Sharing to the car", NotificationManager.IMPORTANCE_LOW)
+                .apply { setShowBadge(false) }
+        )
+        nm.createNotificationChannel(
             NotificationChannel(CHANNEL_DOWNLOADS, getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW)
                 .apply { setShowBadge(false) }
         )
@@ -41,6 +45,7 @@ class MultiviewApp : Application() {
     companion object {
         const val CHANNEL_PLAYBACK = "playback"
         const val CHANNEL_DOWNLOADS = "downloads"
+        const val CHANNEL_CAR = "car"
         lateinit var instance: MultiviewApp
             private set
     }

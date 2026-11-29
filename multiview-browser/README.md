@@ -21,6 +21,7 @@ A private Android browser built for watching videos. Videos keep playing when yo
 | **Tab groups** | Put tabs in named, coloured groups, for example "Sports", "Music" or "Watch later". In the tab overview, groups appear as sections you can collapse. From a group's menu you can **watch it together** in multiview, pause, play, mute or unmute the whole group, open a new tab in it, rename or recolour it, save it as a session, ungroup it or close it. While you're in a grouped tab, a bar under the address bar lists the group's tabs so you can switch between them in one tap. Links that a grouped tab opens in a new tab join its group. |
 | **Open links in new tabs** | Press and hold a link or video thumbnail for a menu: **open in a new tab** (in the same tab group), **open in the background**, **open in multiview**, copy or share the link, and, when it points at a video file, **save it to the vault** or **cast it**. Pictures can be opened or copied too. **Menu → Duplicate tab** copies the current page. |
 | **Extensions** | Install **userscripts** (the kind Tampermonkey and Violentmonkey run) and the in-page part of **Chrome-style extensions**. See [Extensions](#extensions) for exactly what works and what doesn't. |
+| **Send to car** | Show videos on a car's head unit (built for a Honda Display Audio running Android 4.2.2, which can't run this browser). The phone stays the browser and shares your saved videos, or a video file from a web page, to the separate **Multiview Car** app over the phone's hotspot. PIN pairing, local network only, and the car app pauses video whenever its GPS says the car is moving. See [car-receiver](car-receiver/README.md). |
 | **Sessions** | Save your open tabs, including their groups, which ones were in multiview and where each video was, as a named session with a preview picture. Reopen it later, replacing or adding to your tabs. Your tabs are also reopened automatically when the app starts (you can turn this off). |
 | **Bookmarks with video previews** | Bookmarking a page with a playing video records a few seconds of the video as a short moving preview. The bookmark also remembers your position in the video, and opening it later continues from there. Bookmarks show as animated cards in the Bookmarks screen and on the new-tab page. |
 
@@ -115,12 +116,14 @@ android/app/src/main/
   java/.../media/            Background playback service and notification
   java/.../download/         Video saving: downloader, HLS, clean-file rebuild
   java/.../vault/            Encrypted storage, vault screen, gallery (video wall) and player
+  java/.../car/              Send to car: the sharing server, playlist, pairing and service
   java/.../ext/              Userscripts and extensions: parsing, install, storage, network policy, page bridge
   assets/js/ext-unit.js      Runtime that runs one userscript or extension script inside a page
   java/.../cast/             Chromecast
   java/.../data/             Bookmarks, sessions and preview capture
   java/.../ui/               Screens: browser, tabs, bookmarks, sessions, settings
 android/app/src/test/        Unit tests (blocklists, HLS, file checks, encryption, tab groups, sessions, gallery grid)
+car-receiver/                The Multiview Car app for the head unit (Android 4.2.2) and the client both sides share
 tests/page-script/           Chromium tests for inject.js and the extension runtime (test.js, ext-test.js, ext-e2e.js)
 ```
 

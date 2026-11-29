@@ -59,4 +59,5 @@
     <string name="show_all_videos">Show all videos</string>
     <string name="remove_from_gallery">Remove from gallery</string>
     <string name="extensions">Extensions</string>
+    <string name="car">Send to car</string>
 </resources>

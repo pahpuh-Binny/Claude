@@ -20,6 +20,7 @@ class MediaSheet(
     private val tab: Tab,
     private val onSave: (MediaCandidate) -> Unit,
     private val onCast: (MediaCandidate) -> Unit,
+    private val onCar: (MediaCandidate) -> Unit,
     private val onMirror: () -> Unit,
 ) {
     fun show() {
@@ -60,6 +61,10 @@ class MediaSheet(
             v.findViewById<MaterialButton>(R.id.save).setOnClickListener {
                 dialog.dismiss()
                 onSave(c)
+            }
+            v.findViewById<MaterialButton>(R.id.car).setOnClickListener {
+                dialog.dismiss()
+                onCar(c)
             }
             v.findViewById<MaterialButton>(R.id.cast).setOnClickListener {
                 dialog.dismiss()

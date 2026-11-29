@@ -90,6 +90,10 @@
             android:exported="false"
             android:label="@string/vault" />
         <activity
+            android:name=".ui.CarActivity"
+            android:exported="false"
+            android:label="@string/car" />
+        <activity
             android:name=".ext.ExtensionsActivity"
             android:exported="false"
             android:label="@string/extensions" />
@@ -106,6 +110,10 @@
 
         <service
             android:name=".media.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
+            android:name=".car.CarShareService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <service

@@ -59,6 +59,11 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    sourceSets {
+        // The car receiver's client, so the tests can check the phone's server and the car agree.
+        getByName("test").java.srcDir("../../car-receiver/shared/src")
+    }
+
     packaging {
         resources.excludes += listOf("META-INF/*.version", "META-INF/LICENSE*", "META-INF/NOTICE*")
     }

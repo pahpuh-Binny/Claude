@@ -235,11 +235,13 @@ class VaultActivity : AppCompatActivity() {
             delete.isEnabled = selectedIds.isNotEmpty()
             menu.add(0, 2, 0, "Select all")
             menu.add(0, 7, 0, "Select newest 8")
+            menu.add(0, 9, 0, "Send to car")
             menu.add(0, 4, 0, R.string.cancel)
         } else {
             menu.add(0, 1, 0, R.string.gallery).setIcon(R.drawable.ic_grid)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             menu.add(0, 5, 0, "Gallery: latest downloads")
+            menu.add(0, 8, 0, "Send to car…")
             menu.add(0, 6, 0, "Select videos…")
         }
         return true
@@ -255,8 +257,14 @@ class VaultActivity : AppCompatActivity() {
         p.menu.add(0, 2, 0, R.string.rename)
         p.menu.add(0, 3, 0, "Export decrypted copy…")
         p.menu.add(0, 4, 0, R.string.delete)
+        p.menu.add(0, 5, 0, "Play on car")
         p.setOnMenuItemClickListener {
             when (it.itemId) {
+                5 -> {
+                    io.github.pahpuhbinny.multiview.car.Car.addVault(this, listOf(item))
+                    io.github.pahpuhbinny.multiview.car.Car.share.play(item.id)
+                    startActivity(Intent(this, io.github.pahpuhbinny.multiview.ui.CarActivity::class.java))
+                }
                 1 -> play(item)
                 2 -> rename(item)
                 3 -> MaterialAlertDialogBuilder(this)
@@ -451,6 +459,17 @@ class VaultActivity : AppCompatActivity() {
                 selectedIds.clear()
                 selectedIds.addAll(Vault.items().take(8).map { it.id })
                 refreshSelection()
+                return true
+            }
+            8 -> {
+                startActivity(Intent(this, io.github.pahpuhbinny.multiview.ui.CarActivity::class.java))
+                return true
+            }
+            9 -> {
+                val chosen = selectedIds.mapNotNull { Vault.item(it) }
+                stopSelecting()
+                io.github.pahpuhbinny.multiview.car.Car.addVault(this, chosen)
+                startActivity(Intent(this, io.github.pahpuhbinny.multiview.ui.CarActivity::class.java))
                 return true
             }
         }
