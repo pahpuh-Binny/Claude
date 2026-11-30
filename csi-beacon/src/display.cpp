@@ -1,3 +1,7 @@
+// TFT (colour, CYD) display backend. The monochrome OLED backend lives in
+// display_oled.cpp; exactly one is active per build, chosen by USE_OLED.
+#ifndef USE_OLED
+
 #include "display.h"
 #include <TFT_eSPI.h>
 
@@ -132,3 +136,5 @@ void note(const char* line) {
 }
 
 } // namespace display
+
+#endif // !USE_OLED

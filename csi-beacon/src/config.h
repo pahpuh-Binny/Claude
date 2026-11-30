@@ -68,3 +68,25 @@
 
 // How often (ms) to broadcast a LoRa hello beacon in MODE_LORA. 0 = listen only.
 #define CFG_LORA_BEACON_MS 15000
+
+// ---------------------------------------------------------------------------
+// Monochrome OLED (the esp32-oled build only; a 0.96" SSD1306, 128x64, I2C).
+//
+// Generic ESP32 + OLED boards are wired in all sorts of ways, so at boot the
+// firmware PROBES the pin pairs in CFG_OLED_PROBE below (in order) for a display
+// at I2C address 0x3C, and uses the first one that answers. If none answer it
+// runs "headless": the beacon/radar/LoRa still work, controlled over serial and
+// shown on the LED — only the screen is skipped.
+//
+// If your OLED is on fixed pins and you want to skip probing, put just that one
+// pair in the list, e.g.  #define CFG_OLED_PROBE { {21, 22, -1} }
+// Each entry is { SDA, SCL, RST }; RST = -1 when the panel has no reset line.
+// ---------------------------------------------------------------------------
+#define CFG_OLED_PROBE { \
+  { 21, 22, -1 },   /* ESP32 default I2C pins — most generic OLED boards */ \
+  {  5,  4, 16 },   /* some ESP32+OLED boards (e.g. certain NodeMCU-32 OLED) */ \
+  {  4, 15, 16 },   /* Heltec-style wiring */ \
+  { 16, 17, -1 },   /* alt mapping seen on some clones */ \
+  { 32, 33, -1 } }  /* breadboard-friendly spare pins */
+
+#define CFG_OLED_ADDR 0x3C   // 0x3C is near-universal for 0.96" SSD1306 (some are 0x3D)

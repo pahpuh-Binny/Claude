@@ -85,8 +85,23 @@ you don't want to use WiFi.
 | One micro-USB port (original CYD, ILI9341) | `cyd` | `firmware-cyd.bin` |
 | Two ports, USB-C + micro-USB (ST7789) | `cyd2usb` | `firmware-cyd2usb.bin` |
 | Either, **with a wired SX127x LoRa module** | `cyd-lora` | `firmware-cyd-lora.bin` |
+| Generic **classic ESP32 + 0.96" SSD1306 OLED** (128x64, I2C, mono) | `esp32-oled` | `csi-beacon-esp32-oled-factory.bin` |
 
-If unsure, start with `cyd`. If the screen is white or garbled, use `cyd2usb`.
+If unsure between the CYD files, start with `cyd`; if the screen is white or
+garbled, use `cyd2usb`.
+
+### Generic ESP32 + 0.96" OLED
+
+The `esp32-oled` build targets a plain classic-ESP32 dev board with a monochrome
+SSD1306 OLED on I2C. Because these boards are wired every which way, it **probes
+the common I2C pin pairs at boot** (21/22, 5/4, 4/15, 16/17, 32/33 — SDA/SCL) and
+uses the first display that answers at address `0x3C`. If none answer it runs
+**headless**: the beacon/radar/LoRa all still work and are driven over the serial
+console and the onboard LED — only the screen is skipped. To force a specific pin
+set (or add yours), edit `CFG_OLED_PROBE` in [`src/config.h`](src/config.h).
+
+On the small mono screen, Radar mode shows a motion bar plus a scrolling
+motion-history graph (the "radar" trace) rather than the colour waterfall.
 
 ### 2. Flash from your browser (no installs)
 
@@ -154,7 +169,7 @@ keep the transmit power within your local limits.
 
 ```sh
 pip install platformio
-pio run -e cyd                 # or: cyd2usb, cyd-lora
+pio run -e cyd                 # or: cyd2usb, cyd-lora, esp32-oled
 pio run -e cyd -t upload       # flash over USB
 pio run -e cyd -t upload -t monitor
 ```
