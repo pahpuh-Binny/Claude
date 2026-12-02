@@ -22,6 +22,10 @@ echo dtb > "$T/rfat/device_trees/rk3568-anbernic-rg-ds.dtb"
 cat > "$T/rfat/extlinux/extlinux.conf" <<'EOF'
 MENU TITLE ROCKNIX
 TIMEOUT 30
+DEFAULT ROCKNIX
+LABEL SAFE
+  LINUX /KERNEL
+  APPEND boot=LABEL=ROCKNIX disk=LABEL=STORAGE nomodeset
 LABEL ROCKNIX
   LINUX /KERNEL
   FDT /device_trees/rk3568-anbernic-rg-ds.dtb
@@ -81,6 +85,8 @@ check "exactly one DEFAULT" test "$(grep -ci '^[[:space:]]*default' "$conf")" -e
 check "MENU/TIMEOUT lines removed" bash -c "! grep -Eiq '^[[:space:]]*(menu|timeout)' '$conf'"
 check "ROCKNIX entry unchanged" grep -q 'APPEND boot=LABEL=ROCKNIX disk=LABEL=STORAGE quiet' "$conf"
 check "ROCKNIX FDT line unchanged" grep -q '^  FDT /device_trees/rk3568-anbernic-rg-ds.dtb' "$conf"
+check "ROCKNIX's own DEFAULT entry is the one selected" grep -qx 'DEFAULT ROCKNIX' "$conf"
+check "all ROCKNIX entries kept" grep -q '^LABEL SAFE' "$conf"
 kali_uuid=$(part 3 uuid)
 check "Kali root=PARTUUID matches partition 3" grep -qi "root=PARTUUID=$kali_uuid" "$conf"
 check "Kali uses 'devicetree' (untouched by ROCKNIX updates)" grep -q 'devicetree /kali/rk3568-anbernic-rg-ds.dtb' "$conf"

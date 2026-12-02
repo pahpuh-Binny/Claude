@@ -66,7 +66,7 @@ if ((!KALI_KERNEL)); then
   compgen -G "$KDEBS/linux-image-*.deb" >/dev/null || die "no kernel packages in $KDEBS (run scripts/build-kernel.sh, or pass --kali-kernel)"
 fi
 
-base_pkgs=(kali-linux-core systemd-sysv initramfs-tools sudo locales tzdata
+base_pkgs=(kali-linux-core kali-archive-keyring systemd-sysv initramfs-tools sudo locales tzdata
            network-manager wpasupplicant bluez rfkill firmware-realtek
            openssh-server cloud-guest-utils dosfstools e2fsprogs fdisk
            python3 python3-evdev alsa-utils ca-certificates curl zstd)

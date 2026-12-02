@@ -123,6 +123,10 @@ print(parts[0]["start"], parts[0]["size"], parts[1]["start"], parts[1]["size"])
   mkdir -p "$STORAGE_DIR/roms/ports"
   install -m 0755 "$RGDS_ROOT"/rocknix/ports/*.sh "$STORAGE_DIR/roms/ports/"
   ORIG_STORAGE_BYTES=$((r2n * 512))
+  dd if="$RIMG" of="$WORK/loader.bin" bs=512 skip="$RGDS_LOADER_SECTOR" \
+     count=$((r1s - RGDS_LOADER_SECTOR)) status=none
+  rm -f "$WORK/storage-orig.img"
+  [[ $RIMG == "$WORK"/* ]] && rm -f "$RIMG"   # free the decompressed copy early
 else
   BOOT_LABEL=RGDSBOOT
   BOOT_SERIAL=$(python3 -c 'import secrets; print(secrets.token_hex(4))')
@@ -163,9 +167,16 @@ install -m 0644 "$RGDS_ROOT/overlay/usr/local/sbin/rgds-switch-os" "$BOOT_DIR/rg
 
 ROCKNIX_LABEL=""
 if [[ -n $ORIG_CONF ]]; then
-  ROCKNIX_LABEL=$(sed -n 's/^[[:space:]]*[Ll][Aa][Bb][Ee][Ll][[:space:]]\{1,\}\([^[:space:]]*\).*/\1/p' "$ORIG_CONF" | head -n 1)
-  [[ -n $ROCKNIX_LABEL ]] || die "ROCKNIX extlinux.conf has no LABEL entry"
-  [[ ${ROCKNIX_LABEL^^} != KALI ]] || die "ROCKNIX's boot entry is already called KALI"
+  labels=$(sed -n 's/^[[:space:]]*[Ll][Aa][Bb][Ee][Ll][[:space:]]\{1,\}\([^[:space:]]*\).*/\1/p' "$ORIG_CONF")
+  orig_default=$(sed -n 's/^[[:space:]]*[Dd][Ee][Ff][Aa][Uu][Ll][Tt][[:space:]]\{1,\}\([^[:space:]]*\).*/\1/p' "$ORIG_CONF" | tail -n 1)
+  [[ -n $labels ]] || die "ROCKNIX extlinux.conf has no LABEL entry"
+  ! grep -qix kali <<< "$labels" || die "ROCKNIX already has a boot entry called KALI"
+  # ROCKNIX's own DEFAULT (if it names an entry) is the one it means to boot.
+  if [[ -n $orig_default ]] && grep -qx -- "$orig_default" <<< "$labels"; then
+    ROCKNIX_LABEL=$orig_default
+  else
+    ROCKNIX_LABEL=$(head -n 1 <<< "$labels")
+  fi
 fi
 DEFAULT_LABEL=KALI
 [[ $DEFAULT_OS == rocknix ]] && DEFAULT_LABEL=$ROCKNIX_LABEL
@@ -220,57 +231,6 @@ partition. To change it from a PC, open that file and set the line to one of:
 Android is on the console's internal storage: remove this card to start it.
 EOF
 
-# ------------------------------------------------------- filesystem images
-log "building FAT boot partition ($((BOOT_BYTES / MIB)) MiB, label $BOOT_LABEL)"
-mkfs.vfat -F 32 -n "$BOOT_LABEL" -i "$BOOT_SERIAL" -C "$WORK/boot.img" $((BOOT_BYTES / 1024)) >/dev/null
-mapfile -t top < <(find "$BOOT_DIR" -mindepth 1 -maxdepth 1)
-mcopy -s -p -i "$WORK/boot.img" "${top[@]}" ::/
-
-ext4_opts=()
-truncate -s 16M "$WORK/probe.img"
-mkfs.ext4 -q -F -O ^orphan_file "$WORK/probe.img" >/dev/null 2>&1 && ext4_opts=(-O ^orphan_file)
-rm -f "$WORK/probe.img"
-
-log "building Kali partition ($((KALI_BYTES / MIB)) MiB)"
-truncate -s "$KALI_BYTES" "$WORK/kali.img"
-mkfs.ext4 -q -F -L KALI -U "$KALI_FSUUID" "${ext4_opts[@]}" -d "$ROOTFS" "$WORK/kali.img"
-
-cat > "$WORK/fstab" <<EOF
-# Written by rgds-multiboot make-sd-image.sh
-UUID=$KALI_FSUUID  /  ext4  defaults,noatime,errors=remount-ro  0 1
-LABEL=$BOOT_LABEL  /boot/rgds-multiboot  vfat  defaults,noatime,umask=0022,nofail,x-systemd.device-timeout=10s  0 2
-EOF
-cat > "$WORK/multiboot.conf" <<EOF
-# Written by rgds-multiboot make-sd-image.sh
-MODE=$( ((TRIPLE)) && echo triple || echo kali-only )
-BOOT_LABEL=$BOOT_LABEL
-ROCKNIX_LABEL=$ROCKNIX_LABEL
-KALI_PARTUUID=$KALI_PARTUUID
-EOF
-debugfs -w "$WORK/kali.img" -f - >/dev/null 2>"$WORK/debugfs.log" <<EOF
-cd /etc
-rm fstab
-write $WORK/fstab fstab
-sif fstab mode 0100644
-sif fstab uid 0
-sif fstab gid 0
-mkdir /etc/rgds
-cd /etc/rgds
-rm multiboot.conf
-write $WORK/multiboot.conf multiboot.conf
-sif multiboot.conf mode 0100644
-sif multiboot.conf uid 0
-sif multiboot.conf gid 0
-EOF
-[[ $(debugfs -R 'cat /etc/rgds/multiboot.conf' "$WORK/kali.img" 2>/dev/null) == *"KALI_PARTUUID=$KALI_PARTUUID"* ]] \
-  || die "could not write the Kali fstab (see $WORK/debugfs.log)"
-
-if ((TRIPLE)); then
-  log "building ROCKNIX STORAGE ($((STORAGE_BYTES / MIB)) MiB)"
-  truncate -s "$STORAGE_BYTES" "$WORK/storage.img"
-  mkfs.ext4 -q -F -L STORAGE -U "$ST_UUID" "${ext4_opts[@]}" -d "$STORAGE_DIR" "$WORK/storage.img"
-fi
-
 # ---------------------------------------------------------- disk layout
 # Partition numbers are not in disk order on purpose: ROCKNIX expects STORAGE
 # to be partition 2, and it sits last on the card so it can grow.
@@ -287,14 +247,10 @@ log "writing $OUTPUT ($((TOTAL / 2048)) MiB, sparse)"
 rm -f "$OUTPUT"
 truncate -s $((TOTAL * 512)) "$OUTPUT"
 
-if [[ -n $UBOOT ]]; then
-  ub_sectors=$(( ($(stat -c %s "$UBOOT") + 511) / 512 ))
-  ((RGDS_LOADER_SECTOR + ub_sectors <= P1S)) || die "$UBOOT does not fit before sector $P1S"
-  dd if="$UBOOT" of="$OUTPUT" bs=512 seek="$RGDS_LOADER_SECTOR" conv=notrunc status=none
-else
-  dd if="$RIMG" of="$OUTPUT" bs=512 skip="$RGDS_LOADER_SECTOR" seek="$RGDS_LOADER_SECTOR" \
-     count=$((r1s - RGDS_LOADER_SECTOR)) conv=notrunc status=none
-fi
+LOADER=${UBOOT:-$WORK/loader.bin}
+ub_sectors=$(( ($(stat -c %s "$LOADER") + 511) / 512 ))
+((RGDS_LOADER_SECTOR + ub_sectors <= P1S)) || die "$LOADER does not fit before sector $P1S"
+dd if="$LOADER" of="$OUTPUT" bs=512 seek="$RGDS_LOADER_SECTOR" conv=notrunc status=none
 
 FAT_T=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
 LINUX_T=0FC63DAF-8483-4772-8E79-3D69D8477DE4
@@ -311,10 +267,63 @@ LINUX_T=0FC63DAF-8483-4772-8E79-3D69D8477DE4
   fi
 } | sfdisk --quiet --no-reread --no-tell-kernel "$OUTPUT" >/dev/null
 
-put() { dd if="$1" of="$OUTPUT" bs=4M seek=$(($2 * 512)) oflag=seek_bytes conv=notrunc,sparse status=none; }
-put "$WORK/boot.img" "$P1S"
-put "$WORK/kali.img" "$KS"
-((TRIPLE)) && put "$WORK/storage.img" "$SS"
+# ----------------------------------------------- filesystems, written in place
+# Each filesystem is created directly at its offset in the output image, so no
+# second copy of the (large) Kali filesystem is needed on the build machine.
+log "building FAT boot partition ($((BOOT_BYTES / MIB)) MiB, label $BOOT_LABEL)"
+mkfs.vfat -F 32 -n "$BOOT_LABEL" -i "$BOOT_SERIAL" --offset="$P1S" "$OUTPUT" $((BOOT_BYTES / 1024)) >/dev/null 2>&1 \
+  || die "mkfs.vfat failed (dosfstools 4.0 or newer is needed)"
+mapfile -t top < <(find "$BOOT_DIR" -mindepth 1 -maxdepth 1)
+mcopy -s -p -i "$OUTPUT@@$((P1S * 512))" "${top[@]}" ::/
+
+ext4_opts=()
+truncate -s 16M "$WORK/probe.img"
+mkfs.ext4 -q -F -O ^orphan_file "$WORK/probe.img" >/dev/null 2>&1 && ext4_opts=(-O ^orphan_file)
+rm -f "$WORK/probe.img"
+# mkfs.ext4 <image> <size> -E offset=... : the filesystem only covers its partition.
+mkext4() {  # mkext4 <start sector> <bytes> <label> <uuid> <source dir>
+  mkfs.ext4 -q -F -E "offset=$(($1 * 512)),nodiscard" -L "$3" -U "$4" "${ext4_opts[@]}" \
+    -d "$5" "$OUTPUT" "$(($2 / 1024))k"
+}
+
+log "building Kali partition ($((KALI_BYTES / MIB)) MiB)"
+mkext4 "$KS" "$KALI_BYTES" KALI "$KALI_FSUUID" "$ROOTFS"
+KALI_FS="$OUTPUT?offset=$((KS * 512))"
+
+cat > "$WORK/fstab" <<EOF
+# Written by rgds-multiboot make-sd-image.sh
+UUID=$KALI_FSUUID  /  ext4  defaults,noatime,errors=remount-ro  0 1
+LABEL=$BOOT_LABEL  /boot/rgds-multiboot  vfat  defaults,noatime,umask=0022,nofail,x-systemd.device-timeout=10s  0 2
+EOF
+cat > "$WORK/multiboot.conf" <<EOF
+# Written by rgds-multiboot make-sd-image.sh
+MODE=$( ((TRIPLE)) && echo triple || echo kali-only )
+BOOT_LABEL=$BOOT_LABEL
+ROCKNIX_LABEL=$ROCKNIX_LABEL
+KALI_PARTUUID=$KALI_PARTUUID
+EOF
+debugfs -w "$KALI_FS" -f - >/dev/null 2>"$WORK/debugfs.log" <<EOF
+cd /etc
+rm fstab
+write $WORK/fstab fstab
+sif fstab mode 0100644
+sif fstab uid 0
+sif fstab gid 0
+mkdir /etc/rgds
+cd /etc/rgds
+rm multiboot.conf
+write $WORK/multiboot.conf multiboot.conf
+sif multiboot.conf mode 0100644
+sif multiboot.conf uid 0
+sif multiboot.conf gid 0
+EOF
+[[ $(debugfs -R 'cat /etc/rgds/multiboot.conf' "$KALI_FS" 2>/dev/null) == *"KALI_PARTUUID=$KALI_PARTUUID"* ]] \
+  || { cat "$WORK/debugfs.log" >&2; die "could not write the Kali fstab"; }
+
+if ((TRIPLE)); then
+  log "building ROCKNIX STORAGE ($((STORAGE_BYTES / MIB)) MiB)"
+  mkext4 "$SS" "$STORAGE_BYTES" STORAGE "$ST_UUID" "$STORAGE_DIR"
+fi
 
 sfdisk -d "$OUTPUT" >&2
 log "done: $OUTPUT"

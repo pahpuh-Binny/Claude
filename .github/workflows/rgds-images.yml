@@ -1,0 +1,157 @@
+name: RG DS card images
+
+# Builds a ready-to-flash microSD image for the Anbernic RG DS
+# (ROCKNIX + Kali Linux on the card, Android untouched on internal storage)
+# on a native arm64 runner and publishes it as a GitHub pre-release.
+
+on:
+  push:
+    branches: [ccr-7157c569-idlg9k]
+    paths:
+      - ".github/workflows/rgds-images.yml"
+      - "rgds-multiboot/scripts/**"
+      - "rgds-multiboot/overlay/**"
+      - "rgds-multiboot/config/**"
+      - "rgds-multiboot/rocknix/**"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Kali profile (headless, minimal, default, full)"
+        default: default
+      rocknix_tag:
+        description: "ROCKNIX release tag (empty = latest)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rgds-images
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 340
+    env:
+      PROFILE: ${{ inputs.profile || 'default' }}
+      ROCKNIX_TAG: ${{ inputs.rocknix_tag }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: rgds-multiboot
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make room
+        working-directory: .
+        run: |
+          df -h / /mnt 2>/dev/null || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
+            /usr/local/share/boost /usr/share/swift /usr/local/.ghcup /usr/local/share/powershell \
+            /usr/local/share/chromium /usr/local/lib/node_modules || true
+          sudo docker system prune -af >/dev/null 2>&1 || true
+          # Put out/ on whichever filesystem has the most space.
+          big=$(df --output=avail,target / /mnt 2>/dev/null | tail -n +2 | sort -n | tail -n 1 | awk '{print $2}')
+          sudo mkdir -p "$big/rgds-out" && sudo chown "$USER" "$big/rgds-out"
+          ln -sfn "$big/rgds-out" rgds-multiboot/out
+          df -h / /mnt 2>/dev/null || true; nproc; free -g
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            build-essential bc bison flex libssl-dev libelf-dev dpkg-dev debhelper fakeroot cpio kmod rsync dwarves \
+            curl jq xz-utils zstd mmdebstrap fdisk dosfstools mtools e2fsprogs python3 p7zip-full >/dev/null
+          sudo curl -fsSL https://archive.kali.org/archive-keyring.gpg -o /usr/share/keyrings/kali-archive-keyring.gpg \
+            || docker run --rm kalilinux/kali-rolling cat /usr/share/keyrings/kali-archive-keyring.gpg \
+               | sudo tee /usr/share/keyrings/kali-archive-keyring.gpg >/dev/null
+          gpg --show-keys /usr/share/keyrings/kali-archive-keyring.gpg
+
+      - name: Download ROCKNIX for the RG DS
+        run: |
+          tag=${ROCKNIX_TAG:-$(gh api repos/ROCKNIX/distribution/releases/latest --jq .tag_name)}
+          mkdir -p out/rocknix
+          gh release download "$tag" -R ROCKNIX/distribution -D out/rocknix \
+            -p "ROCKNIX-RK3566.aarch64-*-Specific.img.gz"
+          ls -l out/rocknix
+          echo "ROCKNIX_TAG=$tag" >> "$GITHUB_ENV"
+          # Show its boot config and layout in the log.
+          img=out/rocknix/$(ls out/rocknix | head -n 1)
+          gzip -dc "$img" > /tmp/rocknix.img
+          sfdisk -d /tmp/rocknix.img
+          start=$(sfdisk -J /tmp/rocknix.img | jq '.partitiontable.partitions[0].start')
+          MTOOLS_SKIP_CHECK=1 mdir -i "/tmp/rocknix.img@@$((start * 512))" ::/ || true
+          echo "----- extlinux.conf -----"
+          MTOOLS_SKIP_CHECK=1 mtype -i "/tmp/rocknix.img@@$((start * 512))" ::/extlinux/extlinux.conf
+          rm -f /tmp/rocknix.img
+
+      - name: Build kernel
+        run: |
+          ver=$(curl -fsSL https://www.kernel.org/releases.json | jq -r .latest_stable.version)
+          echo "kernel $ver"
+          scripts/build-kernel.sh --version "$ver"
+          ls -l out/kernel
+          echo "KERNEL_VERSION=$ver" >> "$GITHUB_ENV"
+          rm -rf out/src out/cache
+          df -h out/
+
+      - name: Build Kali rootfs (${{ env.PROFILE }})
+        run: |
+          sudo scripts/build-kali-rootfs.sh --profile "$PROFILE"
+          sudo du -sh out/kali-rootfs
+          df -h out/
+
+      - name: Assemble card image
+        run: |
+          date=$(date -u +%Y%m%d)
+          name="RG-DS_ROCKNIX-Kali_${date}"
+          sudo scripts/make-sd-image.sh --rocknix out/rocknix/*.img.gz --kali out/kali-rootfs \
+            -o "out/$name.img"
+          sudo rm -rf out/kali-rootfs out/rocknix
+          sudo chown "$USER" "out/$name.img"
+          echo "IMAGE_NAME=$name" >> "$GITHUB_ENV"
+          echo "IMAGE_DATE=$date" >> "$GITHUB_ENV"
+          ls -ls out/*.img; df -h out/
+
+      - name: Compress
+        run: |
+          mkdir -p out/release
+          # Split into <2 GB parts (GitHub's per-file limit), like GammaOS releases.
+          7z a -t7z -mx=5 -mmt=on -v1950m "out/release/$IMAGE_NAME.img.7z" "out/$IMAGE_NAME.img" >/dev/null
+          parts=(out/release/"$IMAGE_NAME".img.7z.*)
+          if ((${#parts[@]} == 1)); then mv "${parts[0]}" "out/release/$IMAGE_NAME.img.7z"; fi
+          rm -f "out/$IMAGE_NAME.img"
+          find out/kernel -name 'linux-image-*.deb' ! -name '*-dbg*' -exec cp {} out/release/ \;
+          (cd out/release && sha256sum * > SHA256SUMS.txt)
+          ls -l out/release
+
+      - name: Publish pre-release
+        run: |
+          tag="rgds-images-${IMAGE_DATE}-run${GITHUB_RUN_NUMBER}"
+          cat > out/notes.md <<NOTES
+          **Untested on real hardware.** First build of the RG DS multiboot card. Please report what happens.
+
+          ### What's on the card
+          - ROCKNIX \`$ROCKNIX_TAG\` (RK3566 "Specific" image, which lists the RG DS). Boots by default.
+          - Kali Linux (kali-rolling arm64, profile \`$PROFILE\`), Linux kernel \`$KERNEL_VERSION\`. Login **kali / kali**; change it.
+          - Android on the internal storage is **not touched**: remove the card to start Android.
+
+          ### Install
+          1. Download **all** \`.img.7z\` parts (\`.001\`, \`.002\`, ...) into one folder.
+          2. Open the \`.001\` file with [7-Zip](https://www.7-zip.org/) (Windows) or run \`7z x *.7z.001\` (Linux/macOS) to get the \`.img\` file.
+          3. Write the \`.img\` to a microSD card (32 GB or larger, 64 GB+ recommended) with [balenaEtcher](https://etcher.balena.io/) or Rufus.
+          4. Insert the card into the RG DS and power on. ROCKNIX starts.
+
+          ### Switching
+          - ROCKNIX to Kali: **Ports > Switch to Kali**
+          - Kali to ROCKNIX: app menu **Reboot into ROCKNIX**
+          - Either to Android: **Shut down for Android**, then remove the card.
+
+          The first Kali boot grows ROCKNIX's game storage to fill the card. Docs: \`rgds-multiboot/README.md\` on branch \`${GITHUB_REF_NAME}\`.
+          The \`linux-image\` package is the Kali kernel, for reinstalling or updating from inside Kali.
+          NOTES
+          gh release create "$tag" out/release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "RG DS card: ROCKNIX + Kali ($IMAGE_DATE, untested)" --notes-file out/notes.md
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
