@@ -305,7 +305,7 @@ mkfs.ext4 -q -F -O ^orphan_file "$WORK/probe.img" >/dev/null 2>&1 && ext4_opts=(
 rm -f "$WORK/probe.img"
 # mkfs.ext4 <image> <size> -E offset=... : the filesystem only covers its partition.
 mkext4() {  # mkext4 <start sector> <bytes> <label> <uuid> <source dir>
-  mkfs.ext4 -q -F -E "offset=$(($1 * 512)),nodiscard" -L "$3" -U "$4" "${ext4_opts[@]}" \
+  mkfs.ext4 -q -F -E "offset=$(($1 * 512)),nodiscard,root_owner=0:0" -L "$3" -U "$4" "${ext4_opts[@]}" \
     -d "$5" "$OUTPUT" "$(($2 / 1024))k"
 }
 

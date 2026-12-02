@@ -90,6 +90,10 @@ mmdebstrap --mode=root --architectures=arm64 --variant=apt \
   --components="main contrib non-free non-free-firmware" \
   --include="$(IFS=,; echo "${base_pkgs[*]}")" \
   kali-rolling "$R" "deb $MIRROR kali-rolling main contrib non-free non-free-firmware"
+# The rootfs top directory must belong to root, or systemd-tmpfiles in package
+# scripts refuses "unsafe path transitions" and those packages fail to install.
+chown 0:0 "$R"
+chmod 0755 "$R"
 
 mounted=()
 borrowed_dns=0
