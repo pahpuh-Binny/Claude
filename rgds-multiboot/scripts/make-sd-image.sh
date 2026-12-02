@@ -15,7 +15,7 @@
 #   --default kali|rocknix   OS that boots until you switch (default: rocknix,
 #                        or kali on a Kali-only card)
 #   --kali-size SIZE     Kali partition size (default: rootfs + 30% + 2G, min 8G)
-#   --boot-size SIZE     shared FAT boot partition (default 2G, or 512M Kali-only)
+#   --boot-size SIZE     shared FAT boot partition (default 3G, or 512M Kali-only)
 #   --storage-size SIZE  ROCKNIX STORAGE size inside the image (default 1G).
 #                        Kali's first boot grows it to fill the rest of the card.
 #   --rocknix-dtb NAME   device tree ROCKNIX should boot with (default: auto,
@@ -166,7 +166,7 @@ fi
 ((KALI_BYTES > ROOTFS_BYTES * 11 / 10 + 32 * MIB)) || die "--kali-size is too small for a $((ROOTFS_BYTES / MIB)) MiB rootfs"
 
 if [[ -n $BOOT_SIZE ]]; then BOOT_BYTES=$(round_mib "$(to_bytes "$BOOT_SIZE")")
-elif ((TRIPLE)); then BOOT_BYTES=$((2048 * MIB))
+elif ((TRIPLE)); then BOOT_BYTES=$((3072 * MIB))  # room for ROCKNIX updates
 else BOOT_BYTES=$((512 * MIB)); fi
 boot_need=$(( $(du -sb "$BOOT_DIR" | cut -f1) + $(du -sb "$ROOTFS/boot/rgds" | cut -f1) * 3 + 64 * MIB ))
 if ((BOOT_BYTES < boot_need)); then

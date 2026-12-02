@@ -19,6 +19,19 @@ You can also make a **dual-boot** card (Android + Kali) without ROCKNIX.
 > steps start with a full backup. Read [docs/ANDROID.md](docs/ANDROID.md) before
 > you touch internal storage.
 
+## Download
+
+Ready-to-flash triple-boot images (ROCKNIX + Kali on the card, Android
+untouched) are built by CI (`.github/workflows/rgds-images.yml`) and published
+on this repository's [Releases](https://github.com/pahpuh-Binny/Claude/releases)
+page as `RG-DS_ROCKNIX-Kali_<date>.img.7z.001`, `.002`, …:
+
+1. Download all parts into one folder and open the `.001` file with 7-Zip
+   (or run `7z x RG-DS_*.img.7z.001`) to get the `.img`.
+2. Write it to a 32 GB+ microSD card with balenaEtcher or Rufus.
+3. Insert the card and power on. ROCKNIX starts first; switch to Kali from
+   **Ports → Switch to Kali**.
+
 ## How the boot choice works
 
 ```
@@ -44,7 +57,7 @@ Card layout (partition numbers are deliberately out of disk order; see
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)):
 
 ```
-| U-Boot @32 KiB | p1 FAT "ROCKNIX" 2 GB | p3 ext4 "KALI" | p2 ext4 "STORAGE" (ROMs) → grows to fill the card |
+| U-Boot @32 KiB | p1 FAT "ROCKNIX" 3 GB | p3 ext4 "KALI" | p2 ext4 "STORAGE" (ROMs) → grows to fill the card |
                    ROCKNIX system,          Kali root fs
                    Kali kernel, boot config
 ```

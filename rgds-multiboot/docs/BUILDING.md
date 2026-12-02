@@ -89,7 +89,7 @@ generated on first boot.
 --kali DIR|TAR     Kali rootfs
 --default kali|rocknix
 --kali-size        default: rootfs + 30% + 2 GB (minimum 8 GB)
---boot-size        default 2 GB (512 MB Kali-only); raised automatically if needed
+--boot-size        default 3 GB (512 MB Kali-only); raised automatically if needed
 --storage-size     ROCKNIX STORAGE inside the image, default 1 GB; Kali grows it
                    to fill the card on its first boot
 --rocknix-dtb      device tree for ROCKNIX (default: the RG DS one found in

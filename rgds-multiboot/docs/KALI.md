@@ -50,8 +50,8 @@ or hub. The rgds kernel includes drivers for the common monitor-mode chipsets:
 Atheros AR9271 (`ath9k_htc`), Ralink/MediaTek RT2800, MT7601U, MT76x0U, MT76x2U,
 MT7921U/MT7925U, and Realtek RTL8187 and RTL88xxAU/CU/BU.
 
-If Bluetooth does not come up, the board may need Realtek's
-`rtl_bt/rtl8821cs_config.bin`. ROCKNIX ships one; copy it into `/lib/firmware/rtl_bt/`.
+Kali's `firmware-realtek` package includes the RTL8821CS Wi-Fi firmware and the
+Bluetooth firmware and config (`rtl_bt/rtl8821cs_fw.bin`, `rtl8821cs_config.bin`).
 
 Only test networks and devices you own or have written permission to assess.
 
