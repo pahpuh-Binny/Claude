@@ -51,6 +51,12 @@ ROCKNIX/distribution, branch `next`):
   ROCKNIX's resize never wipes the Ports entries placed there. Kali's
   `rgds-sd-setup` service grows STORAGE to fill the card the first time Kali
   boots, while STORAGE is unmounted.
+- **ROCKNIX's RK3566 "Specific" image serves several handhelds** (Powkiddy
+  X55/X35s, RG DS, RG DS Plus) and ships with its `FDT` line set to the
+  Powkiddy X55 (seen in the 20261101 release). `make-sd-image.sh` rewrites that
+  line to the RG DS device tree from ROCKNIX's own `device_trees/` (override
+  with `--rocknix-dtb`). If you flash plain ROCKNIX yourself, make the same
+  edit in `extlinux/extlinux.conf`.
 - **ROCKNIX updates rewrite `FDT` lines** in extlinux.conf (its
   `bootloader/update.sh` moves device trees to `/device_trees`). The Kali entry
   uses the equivalent `devicetree` keyword, so updates leave it alone.

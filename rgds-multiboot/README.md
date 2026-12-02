@@ -60,9 +60,10 @@ scripts/build-kernel.sh                       # -> out/kernel/*.deb
 # 2. Kali root filesystem (about 10 GB, 30-90 min under emulation)
 sudo scripts/build-kali-rootfs.sh --profile default
 
-# 3. Download the ROCKNIX image that supports the RG DS (guides currently point
-#    to the RK3566 nightly build), then put everything on one card image
-sudo scripts/make-sd-image.sh --rocknix ROCKNIX-RK3566.*.img.gz \
+# 3. Download ROCKNIX's RK3566 "Specific" image (it lists the RG DS), e.g.
+#    ROCKNIX-RK3566.aarch64-20261101-Specific.img.gz from its GitHub releases,
+#    then put everything on one card image
+sudo scripts/make-sd-image.sh --rocknix ROCKNIX-RK3566.aarch64-*-Specific.img.gz \
      --kali out/kali-rootfs -o rgds-triple.img
 
 # 4. Write it to a microSD card (64 GB or larger recommended)

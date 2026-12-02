@@ -92,6 +92,8 @@ generated on first boot.
 --boot-size        default 2 GB (512 MB Kali-only); raised automatically if needed
 --storage-size     ROCKNIX STORAGE inside the image, default 1 GB; Kali grows it
                    to fill the card on its first boot
+--rocknix-dtb      device tree for ROCKNIX (default: the RG DS one found in
+                   ROCKNIX's device_trees/; "keep" leaves ROCKNIX's choice)
 --cmdline "..."    extra Kali kernel arguments
 ```
 
