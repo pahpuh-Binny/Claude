@@ -127,9 +127,16 @@ borrowed_dns=1
 in_chroot() { chroot "$R" /usr/bin/env DEBIAN_FRONTEND=noninteractive LC_ALL=C "$@"; }
 
 log "installing the RG DS overlay"
-cp -a "$RGDS_ROOT/overlay/." "$R/"
-mkdir -p "$R/usr/share/rgds-multiboot/rocknix-ports" "$R/boot/rgds-multiboot"
-cp -a "$RGDS_ROOT/rocknix/ports/." "$R/usr/share/rgds-multiboot/rocknix-ports/"
+# Copy as root:root without touching existing directories' owners or modes
+# (a plain `cp -a dir/. $R/` would hand $R itself to the build user).
+copy_tree() {  # copy_tree <source dir> <dest dir>
+  mkdir -p "$2"
+  tar -C "$1" --owner=0 --group=0 --numeric-owner -cf - . | tar -C "$2" --no-overwrite-dir -xpf -
+}
+copy_tree "$RGDS_ROOT/overlay" "$R"
+copy_tree "$RGDS_ROOT/rocknix/ports" "$R/usr/share/rgds-multiboot/rocknix-ports"
+mkdir -p "$R/boot/rgds-multiboot"
+[[ $(stat -c %u:%g "$R") == 0:0 ]] || die "rootfs top directory is not owned by root"
 if ((KALI_KERNEL)); then
   # Distribution kernels build the SD driver as a module: keep a full initramfs.
   printf 'MODULES=most\nCOMPRESS=zstd\n' > "$R/etc/initramfs-tools/conf.d/rgds.conf"
