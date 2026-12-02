@@ -83,19 +83,43 @@ jobs:
           sfdisk -d /tmp/rocknix.img
           start=$(sfdisk -J /tmp/rocknix.img | jq '.partitiontable.partitions[0].start')
           MTOOLS_SKIP_CHECK=1 mdir -i "/tmp/rocknix.img@@$((start * 512))" ::/ || true
+          MTOOLS_SKIP_CHECK=1 mdir -b -i "/tmp/rocknix.img@@$((start * 512))" ::/device_trees | grep -i 'rg' || true
           echo "----- extlinux.conf -----"
           MTOOLS_SKIP_CHECK=1 mtype -i "/tmp/rocknix.img@@$((start * 512))" ::/extlinux/extlinux.conf
           rm -f /tmp/rocknix.img
 
-      - name: Build kernel
+      - name: Pick kernel version
+        id: kver
         run: |
           ver=$(curl -fsSL https://www.kernel.org/releases.json | jq -r .latest_stable.version)
           echo "kernel $ver"
-          scripts/build-kernel.sh --version "$ver"
-          ls -l out/kernel
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
           echo "KERNEL_VERSION=$ver" >> "$GITHUB_ENV"
+
+      - name: Kernel cache
+        id: kcache
+        uses: actions/cache/restore@v4
+        with:
+          path: kernel-debs
+          key: rgds-kernel-${{ steps.kver.outputs.version }}-${{ hashFiles('rgds-multiboot/config/kernel/**', 'rgds-multiboot/scripts/build-kernel.sh') }}
+
+      - name: Build kernel
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: |
+          scripts/build-kernel.sh --version "$KERNEL_VERSION"
           rm -rf out/src out/cache
-          df -h out/
+          mkdir -p ../kernel-debs && cp out/kernel/* ../kernel-debs/
+
+      - name: Save kernel for later runs
+        if: steps.kcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: kernel-debs
+          key: ${{ steps.kcache.outputs.cache-primary-key }}
+
+      - name: Use cached kernel
+        if: steps.kcache.outputs.cache-hit == 'true'
+        run: mkdir -p out/kernel && cp ../kernel-debs/* out/kernel/ && ls -l out/kernel
 
       - name: Build Kali rootfs (${{ env.PROFILE }})
         run: |

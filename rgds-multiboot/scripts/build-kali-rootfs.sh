@@ -131,6 +131,9 @@ if ((KALI_KERNEL)); then
   printf 'MODULES=most\nCOMPRESS=zstd\n' > "$R/etc/initramfs-tools/conf.d/rgds.conf"
 fi
 
+# mmdebstrap empties the package lists when it finishes.
+in_chroot apt-get update
+
 if ((${#desktop_pkgs[@]})); then
   log "installing desktop: ${desktop_pkgs[*]}"
   in_chroot apt-get install -y "${desktop_pkgs[@]}"

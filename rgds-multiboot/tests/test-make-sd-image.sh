@@ -19,6 +19,8 @@ mkdir -p "$T/rfat/extlinux" "$T/rfat/device_trees"
 echo kernel > "$T/rfat/KERNEL"
 head -c 300000 /dev/urandom > "$T/rfat/SYSTEM"
 echo dtb > "$T/rfat/device_trees/rk3568-anbernic-rg-ds.dtb"
+echo dtb > "$T/rfat/device_trees/rk3568-anbernic-rg-ds-plus.dtb"
+echo dtb > "$T/rfat/device_trees/rk3566-powkiddy-x55.dtb"
 cat > "$T/rfat/extlinux/extlinux.conf" <<'EOF'
 MENU TITLE ROCKNIX
 TIMEOUT 30
@@ -28,7 +30,7 @@ LABEL SAFE
   APPEND boot=LABEL=ROCKNIX disk=LABEL=STORAGE nomodeset
 LABEL ROCKNIX
   LINUX /KERNEL
-  FDT /device_trees/rk3568-anbernic-rg-ds.dtb
+  FDT /device_trees/rk3566-powkiddy-x55.dtb
   APPEND boot=LABEL=ROCKNIX disk=LABEL=STORAGE quiet console=ttyS2,1500000 console=tty0
 EOF
 mkfs.vfat -F 32 -n ROCKNIX -i C0FFEE11 -C "$T/rfat.img" $((64 * 1024)) >/dev/null
@@ -84,7 +86,8 @@ check "DEFAULT is ROCKNIX" grep -qx 'DEFAULT ROCKNIX' "$conf"
 check "exactly one DEFAULT" test "$(grep -ci '^[[:space:]]*default' "$conf")" -eq 1
 check "MENU/TIMEOUT lines removed" bash -c "! grep -Eiq '^[[:space:]]*(menu|timeout)' '$conf'"
 check "ROCKNIX entry unchanged" grep -q 'APPEND boot=LABEL=ROCKNIX disk=LABEL=STORAGE quiet' "$conf"
-check "ROCKNIX FDT line unchanged" grep -q '^  FDT /device_trees/rk3568-anbernic-rg-ds.dtb' "$conf"
+check "ROCKNIX switched from the X55 to the RG DS device tree" grep -qx '  FDT /device_trees/rk3568-anbernic-rg-ds.dtb' "$conf"
+check "no X55 device tree left in the boot config" bash -c "! grep -q powkiddy '$conf'"
 check "ROCKNIX's own DEFAULT entry is the one selected" grep -qx 'DEFAULT ROCKNIX' "$conf"
 check "all ROCKNIX entries kept" grep -q '^LABEL SAFE' "$conf"
 kali_uuid=$(part 3 uuid)

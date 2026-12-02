@@ -18,6 +18,9 @@
 #   --boot-size SIZE     shared FAT boot partition (default 2G, or 512M Kali-only)
 #   --storage-size SIZE  ROCKNIX STORAGE size inside the image (default 1G).
 #                        Kali's first boot grows it to fill the rest of the card.
+#   --rocknix-dtb NAME   device tree ROCKNIX should boot with (default: auto,
+#                        i.e. the RG DS one shipped in ROCKNIX's device_trees/;
+#                        "keep" leaves ROCKNIX's FDT line alone)
 #   --cmdline "ARGS"     extra kernel arguments for Kali
 #   -o, --output FILE    image to write (sparse); --force to overwrite
 #
@@ -26,7 +29,7 @@
 source "$(dirname "$0")/lib/common.sh"
 
 ROCKNIX="" KALI="" UBOOT="" DEFAULT_OS="" OUTPUT="" FORCE=0 EXTRA_CMDLINE=""
-KALI_SIZE="" BOOT_SIZE="" STORAGE_SIZE=1G
+KALI_SIZE="" BOOT_SIZE="" STORAGE_SIZE=1G ROCKNIX_DTB=auto
 
 while (($#)); do
   case $1 in
@@ -38,9 +41,10 @@ while (($#)); do
     --boot-size) BOOT_SIZE=$2; shift 2 ;;
     --storage-size) STORAGE_SIZE=$2; shift 2 ;;
     --cmdline) EXTRA_CMDLINE=$2; shift 2 ;;
+    --rocknix-dtb) ROCKNIX_DTB=$2; shift 2 ;;
     -o|--output) OUTPUT=$2; shift 2 ;;
     --force) FORCE=1; shift ;;
-    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
 done
@@ -108,6 +112,25 @@ print(parts[0]["start"], parts[0]["size"], parts[1]["start"], parts[1]["size"])
   mcopy -s -n -p -i "$fat" '::/*' "$BOOT_DIR/"
   ORIG_CONF="$BOOT_DIR/extlinux/extlinux.conf"
   [[ -f $ORIG_CONF ]] || die "ROCKNIX image has no extlinux/extlinux.conf; this ROCKNIX build boots differently and is not supported"
+
+  # ROCKNIX's "Specific" RK3566 image covers several handhelds and ships set up
+  # for one of them (its FDT line). Point it at the RG DS device tree.
+  if [[ $ROCKNIX_DTB != keep ]] && grep -Eiq '^[[:space:]]*fdt[[:space:]]' "$ORIG_CONF"; then
+    if [[ $ROCKNIX_DTB == auto ]]; then
+      dtb_path=$(cd "$BOOT_DIR" && find . -iname 'rk3568-anbernic-rg-ds.dtb' | head -n 1)
+      [[ -n $dtb_path ]] || dtb_path=$(cd "$BOOT_DIR" && find . \( -iname '*rg-ds.dtb' -o -iname '*rgds.dtb' \) | head -n 1)
+    else
+      dtb_path=$(cd "$BOOT_DIR" && find . -name "$(basename "$ROCKNIX_DTB")" | head -n 1)
+      [[ -n $dtb_path ]] || die "--rocknix-dtb $ROCKNIX_DTB is not in the ROCKNIX image"
+    fi
+    if [[ -n $dtb_path ]]; then
+      dtb_path=${dtb_path#.}
+      log "ROCKNIX will boot with $dtb_path"
+      sed -i -E "s|^([[:space:]]*[Ff][Dd][Tt][[:space:]]+).*|\1$dtb_path|" "$ORIG_CONF"
+    else
+      warn "no RG DS device tree in this ROCKNIX image; it keeps: $(grep -Ei '^[[:space:]]*fdt[[:space:]]' "$ORIG_CONF" | head -n 1)"
+    fi
+  fi
 
   log "copying ROCKNIX STORAGE"
   dd if="$RIMG" of="$WORK/storage-orig.img" bs=512 skip="$r2s" count="$r2n" status=none
