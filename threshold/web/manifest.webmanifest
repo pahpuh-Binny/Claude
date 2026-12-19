@@ -1,0 +1,11 @@
+{
+  "name": "Threshold",
+  "short_name": "Threshold",
+  "description": "A visualizer for esoteric doors: sun and moon, stars, serpents and sacred geometry, for making art.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#15131a",
+  "theme_color": "#15131a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

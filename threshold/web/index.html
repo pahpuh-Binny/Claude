@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Threshold</title>
+<meta name="claude:search" content="Threshold is a visualizer for esoteric doors and gateways, made as a reference for drawing and painting. Pick an arch shape, balance a sun-to-moon polarity slider, and add sacred geometry, serpents, tadpole swirls, the nine grahas of Indian astrology, a long river beyond the door and star-filled skies. Export PNG, black-and-white PNG and SVG, with golden-ratio and vesica guides for tracing.">
+<meta name="theme-color" content="#15131a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <textarea id="name" rows="2" aria-label="Name of this door" placeholder="Name this door" autocomplete="off" spellcheck="false" maxlength="80"></textarea>
+  <div class="acts">
+    <button type="button" id="undo" class="ico" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button type="button" id="redo" class="ico" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    <button type="button" id="shuffle" class="ico" aria-label="Shuffle a new door" title="Shuffle a new door"><svg viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5Z"/><path d="M19 15.5c.25 1.9 1.1 2.75 3 3-1.9.25-2.75 1.1-3 3-.25-1.9-1.1-2.75-3-3 1.9-.25 2.75-1.1 3-3Z"/></svg></button>
+    <button type="button" id="exportbtn" class="ico" aria-label="Save and export" title="Save and export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></button>
+    <button type="button" id="full" class="ico" aria-label="Full view" title="Full view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+</header>
+
+<main id="stage" aria-label="The door. Pinch or scroll to zoom, double-tap to reset.">
+  <div id="art"></div>
+  <button type="button" id="exitfull" class="pill" hidden>Close full view</button>
+</main>
+
+<section class="pol" aria-label="Polarity">
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3.5M12 19v3.5M1.5 12H5M19 12h3.5M4.6 4.6l2.4 2.4M17 17l2.4 2.4M4.6 19.4 7 17M17 7l2.4-2.4"/></svg>
+  <input type="range" id="polarity" min="0" max="100" step="1" aria-label="Polarity, from solar and masculine to lunar and feminine">
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.2a9 9 0 1 0 5.3 13.6A7.5 7.5 0 0 1 15.5 3.2Z"/></svg>
+  <output id="polout" for="polarity">Union</output>
+</section>
+
+<nav id="tabs" role="tablist" aria-label="Controls">
+  <button type="button" role="tab" data-tab="form" aria-controls="p-form">Door</button>
+  <button type="button" role="tab" data-tab="symbols" aria-controls="p-symbols">Symbols</button>
+  <button type="button" role="tab" data-tab="sky" aria-controls="p-sky">Sky</button>
+  <button type="button" role="tab" data-tab="guides" aria-controls="p-guides">Guides</button>
+  <button type="button" role="tab" data-tab="color" aria-controls="p-color">Color</button>
+  <button type="button" role="tab" data-tab="meaning" aria-controls="p-meaning">Meaning</button>
+  <button type="button" role="tab" data-tab="save" aria-controls="p-save">Save</button>
+</nav>
+
+<section id="panel">
+  <div role="tabpanel" id="p-form"></div>
+  <div role="tabpanel" id="p-symbols" hidden></div>
+  <div role="tabpanel" id="p-sky" hidden></div>
+  <div role="tabpanel" id="p-guides" hidden></div>
+  <div role="tabpanel" id="p-color" hidden></div>
+  <div role="tabpanel" id="p-meaning" hidden>
+    <p class="note">What the parts of this door have stood for. Change the door and this reading changes with it.</p>
+    <div id="meaning"></div>
+  </div>
+  <div role="tabpanel" id="p-save" hidden>
+    <div class="exp">
+      <button type="button" class="btn main" id="png">Save PNG</button>
+      <button type="button" class="btn" id="bw">Black-and-white PNG</button>
+      <button type="button" class="btn" id="svg">Save SVG (vector)</button>
+      <button type="button" class="btn" id="share" hidden>Share to another app</button>
+    </div>
+    <p class="note">PNG is a high-resolution picture, 3000 pixels wide. Black-and-white is the line art alone in pure black on white, for stencils, tracing, engraving and cutting machines. SVG keeps every line as a vector, for Inkscape, Illustrator, Procreate and Cricut.</p>
+    <h2>My designs</h2>
+    <button type="button" class="btn" id="save">Save this door to my designs</button>
+    <div id="mine" class="gal"></div>
+    <h2>Starting points</h2>
+    <div id="presets" class="gal"></div>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="geometry.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
