@@ -410,7 +410,321 @@ function ouroSym(x, y, r, K) {
   return circ(x, y, r, K.st(0.5)) + serpent(pts, r * 0.11, K.metal, K) + sunSym(x, y, r * 0.34, K, 12);
 }
 
+/* ---------- Hindu signs ---------- */
+/* A roundel behind a sign, so a thin mark reads on any background. */
+const medal = (x, y, r, K) => circ(x, y, r, K.fs(mix(K.P.inner, K.metal, 0.12), 1.1)) + circ(x, y, r * 0.9, K.st(0.5));
+/* A sign drawn as a thick stroke: gold with a dark edge, or hollow in line art. */
+function glyph(d, w, K, col, extra = '') {
+  const edge = K.lw * 1.4;
+  return `<path d="${d}" fill="none" stroke="${K.P.line}" stroke-width="${f(w + edge)}"${extra}/>` +
+    `<path d="${d}" fill="none" stroke="${K.art ? K.paper : col || K.metal}" stroke-width="${f(Math.max(0.5, w - (K.art ? edge : 0)))}"${extra}/>`;
+}
+const KUMKUM = '#c23b22';
+/* The written sign Om, outlined from Tiro Devanagari Sanskrit (SIL Open Font
+   License) and centred in a box 100 units wide. */
+const OM = 'M34 31.9Q31.7 31.9 28.9 31Q26.2 30 23.2 27.3Q20.2 24.5 17.1 19.3Q15.2 21 13 22Q10.8 23.1 7.9 23.1Q5.5 23.1 2.9 22.2Q0.3 21.3-1.5 20.1L-2 20.3Q-0.8 23.7-0.8 26.8Q-0.8 31.7-3.1 35.6Q-5.5 39.5-9.7 41.7Q-13.8 43.9-19.1 43.9Q-26.4 43.9-31.8 40.1Q-37.3 36.2-41.7 29.9Q-46 23.5-50 15.9L-45.8 13.5Q-43.8 17.1-41.6 21Q-39.3 24.8-36.5 28.3Q-33.8 31.7-30.4 33.8Q-26.9 35.9-22.7 35.9Q-19 35.9-15.8 34.1Q-12.6 32.3-10.5 29.2Q-8.5 26.2-8.5 22.2Q-8.5 17.4-11.2 15.2Q-13.9 13-17.5 13Q-20.6 13-24 14.3Q-27.3 15.6-29.8 16.8L-34.5 8.7Q-31.6 7.1-28 5.7Q-24.4 4.4-20.6 4.4Q-20.2 4.4-19.6 4.4Q-16.7 2.3-15.1-0.5Q-13.6-3.3-13.6-6.2Q-13.6-9.3-15.5-11.3Q-17.3-13.4-21.2-13.4Q-24.5-13.4-29.3-11.9Q-34.1-10.4-38.6-7.5L-43.5-15.8Q-38.6-18.7-33.7-20Q-28.8-21.3-25.2-21.3Q-20-21.3-16.4-19Q-12.8-16.8-10.6-13.2Q-8.4-9.7-7.3-6.1Q-6.3-2.4-6.3 0.4Q-6.3 2.1-6.8 4.2Q-7.4 6.4-9.5 8.7Q-7.1 11.7-4.1 13.7Q-1.1 15.7 2.6 15.7Q6.5 15.7 9.3 13.6Q12 11.6 14.3 8.6Q16.7 5.6 19 2.7Q21.4-0.2 24.4-2.3Q27.5-4.3 31.9-4.3Q36.5-4.3 40.7-1.8Q44.8 0.7 47.4 5Q50 9.4 50 15.1Q50 20.2 47.8 24Q45.7 27.7 42.1 29.8Q38.5 31.9 34 31.9ZM-12-33.7L-8.3-35.7Q-4.4-28.5-0.4-25.6Q3.5-22.6 7.2-22.6Q10.9-22.6 13.8-24.9Q16.7-27.2 18.7-30.5Q20.8-33.8 21.9-36.8L29.5-30.9Q26.4-22.5 21-19Q15.7-15.5 10-15.5Q2.6-15.5-2.8-20.5Q-8.3-25.5-12-33.7ZM20.4 15.6Q22.3 20 25.4 21.9Q28.6 23.7 31 23.7Q33.6 23.7 36.4 22.2Q39.2 20.6 41.2 17.7Q43.2 14.7 43.2 10.6Q43.2 7.1 41.2 4.7Q39.3 2.4 35.5 2.4Q32 2.4 29.5 4.5Q26.9 6.5 24.8 9.5Q22.6 12.6 20.4 15.6ZM-0.2-36.8L6.8-43.9L14-36.8L6.8-29.8Z';
+function omSym(x, y, r, K) {
+  return medal(x, y, r, K) +
+    `<path d="${OM}" transform="translate(${P2(x, y + r * 0.03)}) scale(${(r * 0.0128).toFixed(4)})" ${K.fs(K.metal, 1 / (r * 0.0128))}/>`;
+}
+function trishulaSym(x, y, r, K) {
+  const blade = mix(K.metal, K.P.glow, 0.25);
+  const side = sg => {
+    const X = v => x + sg * v * r;
+    return `<path d="M${P2(X(0.06), y - r * 0.24)}C${P2(X(0.56), y - r * 0.24)} ${P2(X(0.64), y - r * 0.62)} ${P2(X(0.4), y - r * 0.93)}` +
+      `C${P2(X(0.44), y - r * 0.64)} ${P2(X(0.34), y - r * 0.43)} ${P2(X(0.06), y - r * 0.4)}Z" ${K.fs(blade, 0.9)}/>`;
+  };
+  return `<rect x="${f(x - r * 0.045)}" y="${f(y - r * 0.38)}" width="${f(r * 0.09)}" height="${f(r * 1.34)}" ${K.fs(mix(K.P.stone, K.metal, 0.6), 0.8)}/>` +
+    side(-1) + side(1) +
+    `<path d="M${P2(x, y - r * 0.99)}C${P2(x + r * 0.15, y - r * 0.76)} ${P2(x + r * 0.13, y - r * 0.55)} ${P2(x, y - r * 0.36)}C${P2(x - r * 0.13, y - r * 0.55)} ${P2(x - r * 0.15, y - r * 0.76)} ${P2(x, y - r * 0.99)}Z" ${K.fs(blade, 0.9)}/>` +
+    `<rect x="${f(x - r * 0.14)}" y="${f(y - r * 0.44)}" width="${f(r * 0.28)}" height="${f(r * 0.1)}" rx="${f(r * 0.03)}" ${K.fs(K.metal, 0.8)}/>` +
+    poly([[x - r * 0.14, y - r * 0.1], [x + r * 0.14, y - r * 0.1], [x, y + r * 0.04]], K.fs(K.P.sol, 0.7)) +
+    poly([[x, y + r * 0.04], [x + r * 0.14, y + r * 0.18], [x - r * 0.14, y + r * 0.18]], K.fs(K.P.luna, 0.7)) +
+    `<path d="M${P2(x + r * 0.03, y + r * 0.04)}Q${P2(x + r * 0.22, y - r * 0.02)} ${P2(x + r * 0.27, y + r * 0.14)}" ${K.st(0.6)}/>` + circ(x + r * 0.27, y + r * 0.17, r * 0.04, K.fs(K.metal, 0.5));
+}
+/* The Hindu swastika stands square, its arms turning clockwise, with a dot in each quarter. */
+function svastikaSym(x, y, r, K) {
+  const L = r * 0.54, col = mix(K.P.sol, KUMKUM, 0.6);
+  const d = `M${P2(x, y)}L${P2(x, y - L)}L${P2(x + L, y - L)}M${P2(x, y)}L${P2(x + L, y)}L${P2(x + L, y + L)}` +
+    `M${P2(x, y)}L${P2(x, y + L)}L${P2(x - L, y + L)}M${P2(x, y)}L${P2(x - L, y)}L${P2(x - L, y - L)}`;
+  let s = medal(x, y, r, K) + glyph(d, r * 0.13, K, col, ' stroke-linecap="square" stroke-linejoin="miter"');
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => { s += circ(x + i * L * 0.5, y + j * L * 0.5, r * 0.075, K.fs(col, 0.6)); });
+  return s;
+}
+function shankhaSym(x, y, r, K) {
+  const pt = (u, v) => P2(x + u * r, y + v * r);
+  const shell = mix(K.P.luna, K.P.glow, 0.55), mouth = mix(K.P.glow, '#e59a8c', 0.45);
+  return `<path d="M${pt(0, -0.98)}Q${pt(0.06, -0.9)} ${pt(0.12, -0.86)}L${pt(0.2, -0.8)}Q${pt(0.27, -0.72)} ${pt(0.3, -0.66)}L${pt(0.4, -0.6)}` +
+    `Q${pt(0.5, -0.52)} ${pt(0.53, -0.42)}C${pt(0.64, -0.2)} ${pt(0.68, 0.05)} ${pt(0.63, 0.22)}C${pt(0.55, 0.5)} ${pt(0.3, 0.72)} ${pt(0.1, 0.98)}` +
+    `C${pt(-0.15, 0.72)} ${pt(-0.48, 0.5)} ${pt(-0.54, 0.15)}C${pt(-0.58, -0.1)} ${pt(-0.56, -0.3)} ${pt(-0.48, -0.42)}Q${pt(-0.4, -0.52)} ${pt(-0.36, -0.6)}` +
+    `L${pt(-0.27, -0.66)}Q${pt(-0.2, -0.74)} ${pt(-0.17, -0.8)}L${pt(-0.1, -0.86)}Q${pt(-0.05, -0.9)} ${pt(0, -0.98)}Z" ${K.fs(shell, 1.1)}/>` +
+    `<path d="M${pt(-0.1, -0.86)}Q${pt(0.01, -0.82)} ${pt(0.12, -0.86)}M${pt(-0.27, -0.66)}Q${pt(0.02, -0.58)} ${pt(0.3, -0.66)}M${pt(-0.48, -0.42)}Q${pt(0.02, -0.3)} ${pt(0.53, -0.42)}" ${K.st(0.8)}/>` +
+    `<path d="M${pt(0.16, -0.3)}C${pt(0.5, -0.22)} ${pt(0.62, 0.2)} ${pt(0.5, 0.4)}C${pt(0.4, 0.6)} ${pt(0.22, 0.78)} ${pt(0.12, 0.88)}C${pt(0.2, 0.5)} ${pt(0.22, 0.1)} ${pt(0.16, -0.3)}Z" ${K.fs(mouth, 0.8)}/>` +
+    `<path d="M${pt(-0.26, -0.24)}Q${pt(-0.22, 0.4)} ${pt(0.06, 0.86)}" ${K.st(0.55)}/>`;
+}
+/* Sudarshana chakra: a spinning discus with a blazing rim. */
+function chakraSym(x, y, r, K) {
+  let s = '';
+  const N = 16, rb = r * 0.78;
+  for (let i = 0; i < N; i++) {
+    const a = -PI / 2 + i * TAU / N, hw = PI / N * 0.9;
+    const b1 = polar(x, y, rb, a - hw), b2 = polar(x, y, rb, a + hw), tip = polar(x, y, r * 0.99, a + hw * 0.9);
+    const c1 = polar(x, y, r * 0.93, a - hw * 0.15), c2 = polar(x, y, r * 0.84, a + hw * 0.95);
+    s += `<path d="M${P2(b1[0], b1[1])}Q${P2(c1[0], c1[1])} ${P2(tip[0], tip[1])}Q${P2(c2[0], c2[1])} ${P2(b2[0], b2[1])}Z" ${K.fs(mix(K.P.sol, KUMKUM, 0.3), 0.6)}/>`;
+  }
+  s += circ(x, y, rb, K.fs(K.metal, 1)) + circ(x, y, r * 0.66, K.fs(mix(K.P.inner, K.metal, 0.15), 0.8));
+  for (let i = 0; i < 8; i++) {
+    const a = i * TAU / 8 + PI / 8;
+    s += poly([polar(x, y, r * 0.17, a), polar(x, y, r * 0.42, a - 0.1), polar(x, y, r * 0.66, a), polar(x, y, r * 0.42, a + 0.1)], K.fs(K.metal, 0.7));
+  }
+  return s + circ(x, y, r * 0.17, K.fs(K.P.sol, 0.8)) + circ(x, y, r * 0.06, K.dot(K.P.line));
+}
+/* Damaru: Shiva's hourglass drum, two cones meeting at a point. */
+function damaruSym(x, y, r, K) {
+  const hw = r * 0.42, hy = r * 0.62, ry = r * 0.12, nw = r * 0.05;
+  const ell = (cy, fill) => `<ellipse cx="${f(x)}" cy="${f(cy)}" rx="${f(hw)}" ry="${f(ry)}" ${K.fs(fill, 0.9)}/>`;
+  let s = '';
+  [-1, 1].forEach(sd => {
+    s += `<path d="M${P2(x + sd * nw, y + r * 0.04)}Q${P2(x + sd * r * 0.36, y - r * 0.12)} ${P2(x + sd * r * 0.58, y + r * 0.16)}" ${K.st(0.7)}/>` +
+      circ(x + sd * r * 0.6, y + r * 0.22, r * 0.075, K.fs(K.metal, 0.7));
+  });
+  s += poly([[x - hw, y - hy], [x + hw, y - hy], [x + nw, y], [x - nw, y]], K.fs(K.P.sol, 1)) +
+    poly([[x - nw, y], [x + nw, y], [x + hw, y + hy], [x - hw, y + hy]], K.fs(K.P.luna, 1)) +
+    `<path d="M${P2(x - hw * 0.7, y - hy + ry * 0.4)}L${P2(x + hw * 0.7, y + hy - ry * 0.4)}M${P2(x + hw * 0.7, y - hy + ry * 0.4)}L${P2(x - hw * 0.7, y + hy - ry * 0.4)}` +
+    `M${P2(x - hw * 0.25, y - hy + ry)}L${P2(x + hw * 0.25, y + hy - ry)}M${P2(x + hw * 0.25, y - hy + ry)}L${P2(x - hw * 0.25, y + hy - ry)}" ${K.st(0.45)}/>` +
+    ell(y + hy, mix(K.P.luna, K.P.glow, 0.4)) + ell(y - hy, mix(K.P.sol, K.P.glow, 0.4)) +
+    `<rect x="${f(x - nw * 2.2)}" y="${f(y - r * 0.05)}" width="${f(nw * 4.4)}" height="${f(r * 0.1)}" rx="${f(r * 0.03)}" ${K.fs(K.metal, 0.7)}/>`;
+  return s;
+}
+/* Shiva linga standing in the yoni: the meeting of the two poles. */
+function lingamSym(x, y, r, K) {
+  const stone = mix(K.P.stone, K.P.line, 0.14), yoni = mix(K.P.stone, K.P.sol, 0.38), linga = mix(K.P.inner, K.metal, 0.42);
+  let s = `<rect x="${f(x - r * 0.62)}" y="${f(y + r * 0.74)}" width="${f(r * 1.24)}" height="${f(r * 0.2)}" ${K.fs(stone, 0.9)}/>` +
+    `<rect x="${f(x - r * 0.5)}" y="${f(y + r * 0.58)}" width="${f(r)}" height="${f(r * 0.16)}" ${K.fs(stone, 0.9)}/>` +
+    `<path d="M${P2(x - r * 0.68, y + r * 0.38)}L${P2(x + r * 0.62, y + r * 0.38)}L${P2(x + r * 0.98, y + r * 0.41)}L${P2(x + r * 0.98, y + r * 0.49)}L${P2(x + r * 0.6, y + r * 0.58)}L${P2(x - r * 0.6, y + r * 0.58)}Q${P2(x - r * 0.74, y + r * 0.48)} ${P2(x - r * 0.68, y + r * 0.38)}Z" ${K.fs(yoni, 1)}/>` +
+    `<ellipse cx="${f(x - r * 0.03)}" cy="${f(y + r * 0.38)}" rx="${f(r * 0.65)}" ry="${f(r * 0.07)}" ${K.fs(mix(yoni, K.P.inner, 0.35), 0.8)}/>` +
+    `<path d="M${P2(x - r * 0.27, y + r * 0.39)}V${f(y - r * 0.42)}A${f(r * 0.27)} ${f(r * 0.3)} 0 0 1 ${P2(x + r * 0.27, y - r * 0.42)}V${f(y + r * 0.39)}Z" ${K.fs(linga, 1.1)}/>`;
+  [-0.34, -0.23, -0.12].forEach(k => {
+    s += `<path d="M${P2(x - r * 0.2, y + k * r)}Q${P2(x, y + (k - 0.035) * r)} ${P2(x + r * 0.2, y + k * r)}" fill="none" stroke="${K.art ? K.P.line : mix(K.P.glow, '#ffffff', 0.5)}" stroke-width="${f(Math.max(K.lw * 0.6, r * 0.035))}"/>`;
+  });
+  return s + circ(x, y - r * 0.24, r * 0.045, K.fs(KUMKUM, 0.4));
+}
+/* Tripundra: three lines of sacred ash and a red dot. */
+function tilakSym(x, y, r, K) {
+  let s = medal(x, y, r, K);
+  const ash = mix(K.P.glow, '#ffffff', 0.4);
+  [-0.26, 0, 0.26].forEach(k => {
+    const yy = y + k * r;
+    s += glyph(`M${P2(x - r * 0.55, yy + r * 0.05)}Q${P2(x, yy - r * 0.09)} ${P2(x + r * 0.55, yy + r * 0.05)}`, r * 0.11, K, ash);
+  });
+  return s + circ(x, y - r * 0.02, r * 0.1, K.fs(KUMKUM, 0.7));
+}
+/* Purna kalasha: the full pot, crowned with mango leaves and a coconut. */
+function kalashaSym(x, y, r, K) {
+  const X = v => f(x + v * r), Y = v => f(y + v * r), pt = (u, v) => X(u) + ' ' + Y(v);
+  const leaf = mix(K.metal, '#3f7f3a', 0.65), nut = mix(K.P.stone, '#8a5a2b', 0.7);
+  let s = '';
+  [-150, -122, -90, -58, -30].forEach(deg => {
+    const a = deg * PI / 180, b = [x, y - r * 0.3], tip = polar(b[0], b[1], r * 0.62, a);
+    const m1 = polar(b[0], b[1], r * 0.34, a - 0.32), m2 = polar(b[0], b[1], r * 0.34, a + 0.32);
+    s += `<path d="M${P2(b[0], b[1])}Q${P2(m1[0], m1[1])} ${P2(tip[0], tip[1])}Q${P2(m2[0], m2[1])} ${P2(b[0], b[1])}Z" ${K.fs(leaf, 0.7)}/>` + seg(b[0], b[1], tip[0], tip[1], K.st(0.4));
+  });
+  s += `<path d="M${pt(-0.2, -0.27)}C${pt(-0.18, -0.12)} ${pt(-0.56, -0.05)} ${pt(-0.56, 0.36)}C${pt(-0.56, 0.76)} ${pt(-0.22, 0.92)} ${pt(0, 0.92)}` +
+    `C${pt(0.22, 0.92)} ${pt(0.56, 0.76)} ${pt(0.56, 0.36)}C${pt(0.56, -0.05)} ${pt(0.18, -0.12)} ${pt(0.2, -0.27)}Z" ${K.fs(K.metal, 1.1)}/>` +
+    `<path d="M${pt(-0.53, 0.2)}Q${pt(0, 0.32)} ${pt(0.53, 0.2)}M${pt(-0.55, 0.3)}Q${pt(0, 0.42)} ${pt(0.55, 0.3)}" ${K.st(0.6)}/>` +
+    `<ellipse cx="${f(x)}" cy="${f(y - r * 0.28)}" rx="${f(r * 0.28)}" ry="${f(r * 0.06)}" ${K.fs(K.metal, 0.9)}/>` +
+    `<ellipse cx="${f(x)}" cy="${f(y - r * 0.53)}" rx="${f(r * 0.2)}" ry="${f(r * 0.25)}" ${K.fs(nut, 0.9)}/>` +
+    `<path d="M${pt(-0.05, -0.76)}L${pt(-0.09, -0.86)}M${pt(0, -0.77)}L${pt(0, -0.9)}M${pt(0.05, -0.76)}L${pt(0.09, -0.86)}" ${K.st(0.6)}/>`;
+  for (let i = -2; i <= 2; i++) s += circ(x + i * r * 0.2, y + r * (0.47 - Math.abs(i) * 0.02), r * 0.03, K.dot(K.P.line));
+  return s;
+}
+/* Diya: a clay oil lamp with its flame. */
+function diyaSym(x, y, r, K) {
+  const X = v => f(x + v * r), Y = v => f(y + v * r), pt = (u, v) => X(u) + ' ' + Y(v);
+  return (K.art ? '' : circ(x, y - r * 0.3, r * 0.55, `fill="${K.P.glow}" opacity=".22"`)) +
+    `<path d="M${pt(-0.1, 0.62)}L${pt(-0.2, 0.8)}L${pt(0.2, 0.8)}L${pt(0.1, 0.62)}Z" ${K.fs(mix(K.P.stone, '#b5651d', 0.55), 0.8)}/>` +
+    `<path d="M${pt(-0.7, 0.2)}C${pt(-0.6, 0.66)} ${pt(0.6, 0.66)} ${pt(0.7, 0.2)}Z" ${K.fs(mix(K.P.stone, '#b5651d', 0.55), 1.1)}/>` +
+    `<ellipse cx="${X(0)}" cy="${Y(0.2)}" rx="${f(r * 0.7)}" ry="${f(r * 0.1)}" ${K.fs(mix(K.P.inner, K.P.sol, 0.3), 0.9)}/>` +
+    `<path d="M${pt(0, 0.16)}C${pt(-0.24, 0.02)} ${pt(-0.17, -0.4)} ${pt(0, -0.86)}C${pt(0.17, -0.4)} ${pt(0.24, 0.02)} ${pt(0, 0.16)}Z" ${K.fs(mix(K.P.sol, KUMKUM, 0.25), 0.9)}/>` +
+    `<path d="M${pt(0, 0.1)}C${pt(-0.11, 0.02)} ${pt(-0.08, -0.22)} ${pt(0, -0.46)}C${pt(0.08, -0.22)} ${pt(0.11, 0.02)} ${pt(0, 0.1)}Z" ${K.art ? K.st(0.5) : `fill="${K.P.glow}"`}/>`;
+}
+/* Rangoli: a threshold drawing of coloured powder and petals. */
+function rangoliSym(x, y, r, K) {
+  const red = mix(K.P.sol, KUMKUM, 0.6);
+  let s = circ(x, y, r * 0.99, K.st(0.5));
+  for (let i = 0; i < 32; i++) { const [px, py] = polar(x, y, r * 0.93, i * TAU / 32); s += circ(px, py, r * 0.025, K.dot(i % 2 ? K.P.sol : K.P.luna)); }
+  s += lotusRing(x, y, r * 0.52, r * 0.88, 16, K, red, PI / 16, 0.5) + lotusRing(x, y, r * 0.4, r * 0.72, 8, K, K.P.sol, 0, 0.5) +
+    circ(x, y, r * 0.42, K.fs(K.P.luna, 0.6));
+  for (let i = 0; i < 16; i++) { const [px, py] = polar(x, y, r * 0.33, i * TAU / 16); s += circ(px, py, r * 0.025, K.dot(red)); }
+  s += lotusRing(x, y, r * 0.11, r * 0.29, 8, K, mix(K.P.glow, K.P.sol, 0.35), PI / 8, 0.5);
+  return s + circ(x, y, r * 0.11, K.fs(red, 0.6)) + circ(x, y, r * 0.04, K.dot(K.P.line));
+}
+
+/* ---------- alchemical signs ---------- */
+const ELEMENT_COL = { fire: K => mix(K.P.sol, '#d2452b', 0.55), water: K => K.P.luna, air: K => mix(K.P.glow, K.P.luna, 0.5), earth: K => mix(K.metal, '#7a5a2b', 0.45) };
+function elementD(x, y, R, kind) {
+  const up = kind === 'fire' || kind === 'air', cy = y + (up ? R * 0.25 : -R * 0.25);
+  let d = pathD([0, 1, 2].map(i => polar(x, cy, R, (up ? -PI / 2 : PI / 2) + i * TAU / 3)));
+  if (kind === 'air' || kind === 'earth') { const yb = cy + (up ? -R * 0.25 : R * 0.25); d += `M${P2(x - R * 0.8, yb)}L${P2(x + R * 0.8, yb)}`; }
+  return d;
+}
+const elemSym = kind => (x, y, r, K) => medal(x, y, r, K) + glyph(elementD(x, y, r * 0.64, kind), r * 0.085, K, ELEMENT_COL[kind](K));
+function elementsSym(x, y, r, K) {
+  let s = medal(x, y, r, K) + `<path d="M${P2(x, y - r * 0.82)}V${f(y + r * 0.82)}M${P2(x - r * 0.82, y)}H${f(x + r * 0.82)}" ${K.st(0.4)} opacity=".6"/>`;
+  [['fire', 0, -1], ['air', 1, 0], ['water', 0, 1], ['earth', -1, 0]].forEach(([k, i, j]) => {
+    s += glyph(elementD(x + i * r * 0.5, y + j * r * 0.5, r * 0.25, k), r * 0.06, K, ELEMENT_COL[k](K));
+  });
+  return s + circ(x, y, r * 0.09, K.fs(K.P.glow, 0.7));
+}
+/* Planet and metal signs, each a path drawn in a box of half-size r. */
+const ring = (cx, cy, R) => `M${P2(cx + R, cy)}A${f(R)} ${f(R)} 0 1 1 ${P2(cx - R, cy)}A${f(R)} ${f(R)} 0 1 1 ${P2(cx + R, cy)}`;
+const ALCH = {
+  sulfur: (x, y, r) => pathD([[x, y - r * 0.68], [x + r * 0.33, y - r * 0.11], [x - r * 0.33, y - r * 0.11]]) + `M${P2(x, y - r * 0.11)}V${f(y + r * 0.7)}M${P2(x - r * 0.3, y + r * 0.32)}H${f(x + r * 0.3)}`,
+  mercury: (x, y, r) => `M${P2(x - r * 0.25, y - r * 0.66)}A${f(r * 0.25)} ${f(r * 0.25)} 0 0 0 ${P2(x + r * 0.25, y - r * 0.66)}` +
+    ring(x, y - r * 0.17, r * 0.25) + `M${P2(x, y + r * 0.08)}V${f(y + r * 0.7)}M${P2(x - r * 0.23, y + r * 0.4)}H${f(x + r * 0.23)}`,
+  salt: (x, y, r) => ring(x, y, r * 0.46) + `M${P2(x - r * 0.46, y)}H${f(x + r * 0.46)}`,
+  gold: (x, y, r) => ring(x, y, r * 0.48),
+  copper: (x, y, r) => ring(x, y - r * 0.32, r * 0.3) + `M${P2(x, y - r * 0.02)}V${f(y + r * 0.68)}M${P2(x - r * 0.25, y + r * 0.36)}H${f(x + r * 0.25)}`,
+  iron: (x, y, r) => {
+    const cx = x - r * 0.12, cy = y + r * 0.14, R = r * 0.33, e = polar(cx, cy, R, -PI / 4), t = [x + r * 0.52, y - r * 0.5];
+    return ring(cx, cy, R) + `M${P2(e[0], e[1])}L${P2(t[0], t[1])}M${P2(t[0] - r * 0.32, t[1])}L${P2(t[0], t[1])}L${P2(t[0], t[1] + r * 0.32)}`;
+  },
+  tin: (x, y, r) => `M${P2(x - r * 0.42, y - r * 0.42)}C${P2(x - r * 0.3, y - r * 0.66)} ${P2(x + r * 0.04, y - r * 0.62)} ${P2(x, y - r * 0.34)}` +
+    `C${P2(x - r * 0.04, y - r * 0.12)} ${P2(x - r * 0.3, y + r * 0.04)} ${P2(x - r * 0.48, y + r * 0.2)}H${f(x + r * 0.46)}M${P2(x + r * 0.22, y - r * 0.56)}V${f(y + r * 0.64)}`,
+  lead: (x, y, r) => `M${P2(x - r * 0.14, y - r * 0.66)}V${f(y + r * 0.1)}M${P2(x - r * 0.4, y - r * 0.42)}H${f(x + r * 0.14)}` +
+    `M${P2(x - r * 0.14, y - r * 0.06)}C${P2(x + r * 0.06, y - r * 0.32)} ${P2(x + r * 0.48, y - r * 0.24)} ${P2(x + r * 0.38, y + r * 0.12)}` +
+    `C${P2(x + r * 0.3, y + r * 0.36)} ${P2(x + r * 0.12, y + r * 0.48)} ${P2(x + r * 0.26, y + r * 0.64)}C${P2(x + r * 0.32, y + r * 0.7)} ${P2(x + r * 0.42, y + r * 0.68)} ${P2(x + r * 0.48, y + r * 0.6)}`,
+  antimony: (x, y, r) => ring(x, y + r * 0.22, r * 0.33) + `M${P2(x, y - r * 0.11)}V${f(y - r * 0.68)}M${P2(x - r * 0.24, y - r * 0.42)}H${f(x + r * 0.24)}`,
+  monas: (x, y, r) => {
+    const Y = v => y + r * (v + 0.07);
+    return `M${P2(x - r * 0.21, Y(-0.67))}A${f(r * 0.21)} ${f(r * 0.21)} 0 0 0 ${P2(x + r * 0.21, Y(-0.67))}` +
+      ring(x, Y(-0.22), r * 0.24) + `M${P2(x, Y(0.02))}V${f(Y(0.5))}M${P2(x - r * 0.24, Y(0.22))}H${f(x + r * 0.24)}` +
+      `M${P2(x, Y(0.5))}A${f(r * 0.15)} ${f(r * 0.15)} 0 0 0 ${P2(x - r * 0.3, Y(0.5))}M${P2(x, Y(0.5))}A${f(r * 0.15)} ${f(r * 0.15)} 0 0 1 ${P2(x + r * 0.3, Y(0.5))}`;
+  }
+};
+const alchSym = kind => (x, y, r, K) => {
+  let s = medal(x, y, r, K) + glyph(ALCH[kind](x, y, r), r * 0.085, K);
+  if (kind === 'gold') s += circ(x, y, r * 0.1, K.fs(K.metal, 0.8));
+  if (kind === 'monas') s += circ(x, y - r * 0.15, r * 0.075, K.fs(K.metal, 0.6));
+  return s;
+};
+/* Caduceus: the winged staff of Hermes with two serpents. */
+function caduceusSym(x, y, r, K) {
+  const wing = sg => {
+    const X = v => x + sg * v * r;
+    return `<path d="M${P2(X(0.03), y - r * 0.62)}C${P2(X(0.25), y - r * 0.92)} ${P2(X(0.6), y - r * 0.94)} ${P2(X(0.82), y - r * 0.8)}` +
+      `Q${P2(X(0.64), y - r * 0.72)} ${P2(X(0.68), y - r * 0.62)}Q${P2(X(0.5), y - r * 0.6)} ${P2(X(0.52), y - r * 0.51)}Q${P2(X(0.34), y - r * 0.52)} ${P2(X(0.32), y - r * 0.43)}Q${P2(X(0.14), y - r * 0.5)} ${P2(X(0.03), y - r * 0.5)}Z" ${K.fs(mix(K.P.glow, K.metal, 0.4), 0.8)}/>`;
+  };
+  let s = `<rect x="${f(x - r * 0.04)}" y="${f(y - r * 0.78)}" width="${f(r * 0.08)}" height="${f(r * 1.74)}" ${K.fs(K.metal, 0.8)}/>` + wing(-1) + wing(1) +
+    circ(x, y - r * 0.84, r * 0.08, K.fs(K.metal, 0.8));
+  [-1, 1].forEach(sg => {
+    const pts = [], A = r * 0.3, y0 = y + r * 0.9, y1 = y - r * 0.32;
+    for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push([x - sg * A * (0.55 + 0.45 * t) * Math.sin(PI * 2.5 * t), lerp(y0, y1, t)]); }
+    pts.push([x - sg * A * 0.92, y1 - r * 0.07], [x - sg * A * 0.66, y1 - r * 0.12], [x - sg * A * 0.42, y1 - r * 0.13]);
+    s += serpent(pts, r * 0.065, sg < 0 ? K.P.sol : K.P.luna, K);
+  });
+  return s;
+}
+/* The Great Work: nigredo, albedo, citrinitas, rubedo. */
+function opusSym(x, y, r, K) {
+  const cols = ['#161616', '#f4f1ea', '#e3b53c', '#b3261e'], R = r * 0.88;
+  let s = circ(x, y, r, K.st(0.6));
+  for (let q = 0; q < 4; q++) {
+    const a0 = -PI + q * PI / 2, a1 = a0 + PI / 2, p0 = polar(x, y, R, a0), p1 = polar(x, y, R, a1);
+    s += `<path d="M${P2(x, y)}L${P2(p0[0], p0[1])}A${f(R)} ${f(R)} 0 0 1 ${P2(p1[0], p1[1])}Z" ${K.fs(cols[q], 1)}/>`;
+  }
+  return s + circ(x, y, R * 0.3, K.fs(K.metal, 1)) + circ(x, y, R * 0.08, K.dot(K.P.line));
+}
+
+/* ---------- symbols people draw themselves ----------
+   A custom symbol is a list of shapes in a box from -100 to 100, repeated
+   round the centre n times and optionally mirrored. Construction shapes
+   (con: true) are only shown in the editor. */
+const ROLE = { sol: K => K.P.sol, luna: K => K.P.luna, metal: K => K.metal, dark: K => K.dark, glow: K => K.P.glow, line: K => K.P.line, stone: K => K.P.stone };
+const roleColor = (role, K) => (ROLE[role] || ROLE.metal)(K);
+/* A smooth curve through points (Catmull-Rom as cubic Beziers). */
+function smoothD(pts, closed) {
+  const n = pts.length;
+  if (n < 2) return '';
+  if (n === 2) return `M${P2(pts[0][0], pts[0][1])}L${P2(pts[1][0], pts[1][1])}`;
+  const at = i => pts[closed ? (i + n) % n : clamp(i, 0, n - 1)];
+  let d = `M${P2(pts[0][0], pts[0][1])}`;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    d += `C${P2(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)} ${P2(p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)} ${P2(p2[0], p2[1])}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+/* A golden spiral: it grows by phi every quarter turn, ending at v. */
+function spiralPts(sh) {
+  const R = Math.hypot(sh.v[0] - sh.c[0], sh.v[1] - sh.c[1]), te = Math.atan2(sh.v[1] - sh.c[1], sh.v[0] - sh.c[0]);
+  const turns = clamp(+sh.turns || 3, 0.5, 6), dir = sh.cw === false ? -1 : 1, N = Math.round(turns * 64), pts = [];
+  for (let i = N; i >= 0; i--) {
+    const u = i / N * turns * TAU, r = R * Math.pow(PHI, -u / (PI / 2));
+    pts.push(polar(sh.c[0], sh.c[1], r, te - dir * u));
+  }
+  return pts;
+}
+function shapeD(sh) {
+  switch (sh.t) {
+    case 'pen': return smoothD(sh.pts, !!sh.closed);
+    case 'spiral': return pathD(spiralPts(sh), false);
+    case 'line': return `M${P2(sh.a[0], sh.a[1])}L${P2(sh.b[0], sh.b[1])}`;
+    case 'circle': return `M${P2(sh.c[0] + sh.r, sh.c[1])}A${f(sh.r)} ${f(sh.r)} 0 1 1 ${P2(sh.c[0] - sh.r, sh.c[1])}A${f(sh.r)} ${f(sh.r)} 0 1 1 ${P2(sh.c[0] + sh.r, sh.c[1])}Z`;
+    case 'arc': {
+      const p0 = polar(sh.c[0], sh.c[1], sh.r, sh.a0), span = sh.cw ? norm(sh.a1 - sh.a0) : norm(sh.a0 - sh.a1);
+      if (span < 1e-3) return '';
+      const mid = sh.a0 + (sh.cw ? 1 : -1) * span / 2, pm = polar(sh.c[0], sh.c[1], sh.r, mid), p1 = polar(sh.c[0], sh.c[1], sh.r, sh.a1);
+      const fl = sh.cw ? 1 : 0;
+      return `M${P2(p0[0], p0[1])}A${f(sh.r)} ${f(sh.r)} 0 0 ${fl} ${P2(pm[0], pm[1])}A${f(sh.r)} ${f(sh.r)} 0 0 ${fl} ${P2(p1[0], p1[1])}`;
+    }
+    case 'curve': return `M${P2(sh.a[0], sh.a[1])}Q${P2(sh.q[0], sh.q[1])} ${P2(sh.b[0], sh.b[1])}`;
+    case 'poly': return sh.pts.length > 1 ? pathD(sh.pts, !!sh.closed) : '';
+    case 'ngon': {
+      const R = Math.hypot(sh.v[0] - sh.c[0], sh.v[1] - sh.c[1]), rot = Math.atan2(sh.v[1] - sh.c[1], sh.v[0] - sh.c[0]);
+      const n = clamp(sh.n | 0, 3, 24), k = clamp(sh.k | 0, 1, Math.floor((n - 1) / 2) || 1);
+      return R > 0.5 ? starPath(sh.c[0], sh.c[1], R, n, k, rot) : '';
+    }
+    default: return '';
+  }
+}
+const isClosed = sh => sh.t === 'circle' || sh.t === 'ngon' || ((sh.t === 'poly' || sh.t === 'pen') && sh.closed);
+/* Each shape, repeated round the centre and mirrored as the symbol asks. */
+function customBody(def, K, withCon, sc = 1) {
+  const n = clamp(def.n | 0 || 1, 1, 24);
+  const copies = el => {
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const rot = i * 360 / n;
+      s += i ? `<g transform="rotate(${f(rot)})">${el}</g>` : el;
+      if (def.mirror) s += `<g transform="rotate(${f(rot)}) scale(-1 1)">${el}</g>`;
+    }
+    return s;
+  };
+  /* fills first, then every line over them, so no line is ever hidden */
+  let fills = '', lines = '';
+  def.shapes.forEach(sh => {
+    if (sh.con) {
+      if (withCon) lines += copies(`<path d="${shapeD(sh)}" fill="none" stroke="#4aa3ff" stroke-width="${(1 / sc).toFixed(2)}" stroke-dasharray="${f(4 / sc)} ${f(4 / sc)}"/>`);
+      return;
+    }
+    const d = shapeD(sh);
+    if (!d) return;
+    if (isClosed(sh) && sh.fill && sh.fill !== 'none') fills += copies(`<path d="${d}" fill="${K.art ? K.paper : roleColor(sh.fill, K)}"/>`);
+    lines += copies(`<path d="${d}" fill="none" stroke="${K.P.line}" stroke-width="${(K.lw * (sh.w || 1) / sc).toFixed(2)}"/>`);
+  });
+  return fills + lines;
+}
+function mySym(id, x, y, r, K) {
+  const def = T.MY && T.MY[id];
+  if (!def || !def.shapes) return '';
+  const sc = r / 100;
+  return `<g transform="translate(${P2(x, y)}) scale(${sc.toFixed(4)})">${customBody(def, K, false, sc)}</g>`;
+}
+T.customBody = customBody;
+
 function sym(kind, x, y, r, K) {
+  if (kind && kind.startsWith('my')) return mySym(kind, x, y, r, K);
   switch (kind) {
     case 'sun': return sunSym(x, y, r, K);
     case 'moon': return moonSym(x, y, r, K);
@@ -431,6 +745,23 @@ function sym(kind, x, y, r, K) {
     case 'kundli': return kundliSym(x, y, r, K);
     case 'triple': return tripleSym(x, y, r, K);
     case 'eye': return eyeSym(x, y, r, K);
+    case 'om': return omSym(x, y, r, K);
+    case 'trishula': return trishulaSym(x, y, r, K);
+    case 'svastika': return svastikaSym(x, y, r, K);
+    case 'shankha': return shankhaSym(x, y, r, K);
+    case 'chakra': return chakraSym(x, y, r, K);
+    case 'damaru': return damaruSym(x, y, r, K);
+    case 'lingam': return lingamSym(x, y, r, K);
+    case 'tilak': return tilakSym(x, y, r, K);
+    case 'kalasha': return kalashaSym(x, y, r, K);
+    case 'diya': return diyaSym(x, y, r, K);
+    case 'rangoli': return rangoliSym(x, y, r, K);
+    case 'fire': case 'water': case 'air': case 'earth': return elemSym(kind)(x, y, r, K);
+    case 'elements': return elementsSym(x, y, r, K);
+    case 'sulfur': case 'mercury': case 'salt': case 'gold': case 'copper': case 'iron':
+    case 'tin': case 'lead': case 'antimony': case 'monas': return alchSym(kind)(x, y, r, K);
+    case 'caduceus': return caduceusSym(x, y, r, K);
+    case 'opus': return opusSym(x, y, r, K);
     default: return '';
   }
 }
@@ -497,7 +828,7 @@ function bandOrnament(kind, d, gy, g, K) {
     switch (kind) {
       case 'stars': s += `<path d="${starPath(p.x, p.y, g * 0.34, 5, 2)}" ${K.fs(K.metal, 0.5)}/>`; break;
       case 'phases': s += phaseMoon(p.x, p.y, g * 0.3, (i % 8) / 8 + 0.0625, K); break;
-      case 'swirls': s += `<path d="${TADPOLE}" transform="translate(${P2(p.x, p.y)}) rotate(${f(+deg + 45)}) scale(${(g * 0.0068).toFixed(4)}) translate(-31 -30)" vector-effect="non-scaling-stroke" ${K.fs(i % 2 ? K.P.luna : K.P.sol, 0.55)}/>`; break;
+      case 'swirls': s += `<path d="${TADPOLE}" transform="translate(${P2(p.x, p.y)}) rotate(${f(+deg + 45)}) scale(${(g * 0.0068).toFixed(4)}) translate(-31 -30)" ${K.fs(i % 2 ? K.P.luna : K.P.sol, 0.55 / (g * 0.0068))}/>`; break;
       case 'lotus': {
         const nx = Math.sin(p.a), ny = -Math.cos(p.a), L = g * 0.42, W = g * 0.32;
         const b1 = [p.x - nx * L + Math.cos(p.a) * W, p.y - ny * L + Math.sin(p.a) * W], b2 = [p.x - nx * L - Math.cos(p.a) * W, p.y - ny * L - Math.sin(p.a) * W];
@@ -525,16 +856,42 @@ function place(st, c, gy, a, ratio) {
   let top = out.top;
   const keystone = st.lintel === 'keystone' && KEYED.has(st.arch);
   if (keystone) top -= g * 0.55;
+  /* text over the arch: rings on a circle through the apex and the shoulders */
+  const tx = texts(st), archT = tx.filter(t => t.place === 'arch'), tabT = tx.filter(t => t.place === 'tablet');
+  let arch = null, tablet = null;
+  if (archT.length) {
+    const gap = a * 0.08, yA = top - gap, h = out.s - yA, w = out.w + gap;
+    const sz = archT.map(t => a * 0.19 * tsize(t));
+    if (h > w * 0.3) {
+      /* the first line is the outermost, so the lines read from the top down */
+      const R = (w * w + h * h) / (2 * h), rings = [];
+      let rb = R;
+      for (let i = sz.length - 1; i >= 0; i--) { rb += sz[i] * 0.3; rings[i] = rb; rb += sz[i] * 0.95; }
+      arch = { cy: yA + R, rings, sz, items: archT, lim: st.pillars ? out.w : out.w * 1.15 };
+      top = yA + R - rb - a * 0.02;
+    } else {
+      const lines = [];
+      let y = yA;
+      for (let i = sz.length - 1; i >= 0; i--) { y -= sz[i] * 0.3; lines[i] = y; y -= sz[i] * 0.95; }
+      arch = { flat: true, lines, sz, items: archT };
+      top = y - a * 0.02;
+    }
+  }
   let lin = null;
   if (st.lintel === 'navagraha') {
     const lh = Math.min(out.w * 2 / 9, a * 0.5);
     lin = { y: top - lh - g * 0.3, h: lh, w: lh * 9 };
     top = lin.y;
   }
+  if (tabT.length) {
+    const sz = tabT.map(t => a * 0.16 * tsize(t)), pad = a * 0.07, th = pad * 2 + sz.reduce((m, z) => m + z * 1.22, 0);
+    tablet = { y: top - a * 0.1 - th, h: th, pad, sz, items: tabT };
+    top = tablet.y;
+  }
   const cr = st.crown === 'none' ? 0 : a * 0.56;
   const crownY = top - cr * 1.2;
   const topMost = cr ? crownY - cr * 1.12 : top;
-  return { a, Hd, g, o, out, pw, gap, keystone, lin, cr, crownY, topMost, sideMost };
+  return { a, Hd, g, o, out, pw, gap, keystone, lin, cr, crownY, topMost, sideMost, arch, tablet };
 }
 function layout(st) {
   const A = T.ASPECTS[st.aspect] || T.ASPECTS.portrait;
@@ -565,7 +922,8 @@ function burst(x, y, r0, r1, n, K, at) {
   return s;
 }
 
-function pillar(px, pw, yTop, gy, solar, K, serp) {
+/* top: 'auto' for the sun or moon finial, 'none', or any symbol. */
+function pillar(px, pw, yTop, gy, solar, K, serp, top = 'auto') {
   const P = K.P, col = solar ? mix(P.stone, P.sol, 0.32) : mix(P.stone, P.luna, 0.28), capH = pw * 0.7;
   const shaftTop = yTop + capH, shaftBot = gy - pw * 0.55;
   let s = `<rect x="${f(px - pw * 0.72)}" y="${f(gy - pw * 0.32)}" width="${f(pw * 1.44)}" height="${f(pw * 0.32)}" ${K.fs(col, 1)}/>` +
@@ -574,17 +932,20 @@ function pillar(px, pw, yTop, gy, solar, K, serp) {
   if (solar) {
     [-0.25, 0, 0.25].forEach(k => { s += seg(px + k * pw, shaftTop + 6, px + k * pw, shaftBot - 6, K.st(0.6)); });
     s += `<rect x="${f(px - pw * 0.66)}" y="${f(yTop + capH * 0.48)}" width="${f(pw * 1.32)}" height="${f(capH * 0.52)}" ${K.fs(col, 1)}/>` +
-      `<rect x="${f(px - pw * 0.82)}" y="${f(yTop)}" width="${f(pw * 1.64)}" height="${f(capH * 0.48)}" ${K.fs(col, 1)}/>` +
-      sunSym(px, yTop - pw * 0.82, pw * 0.8, K, 12);
+      `<rect x="${f(px - pw * 0.82)}" y="${f(yTop)}" width="${f(pw * 1.64)}" height="${f(capH * 0.48)}" ${K.fs(col, 1)}/>`;
+    if (top === 'auto') s += sunSym(px, yTop - pw * 0.82, pw * 0.8, K, 12);
   } else {
     for (let y = shaftTop + pw * 0.45; y < shaftBot - pw * 0.2; y += pw * 0.55) {
       s += `<path d="M${P2(px - pw / 2, y)}Q${P2(px, y + pw * 0.22)} ${P2(px + pw / 2, y)}" ${K.st(0.6)}/>`;
     }
     s += `<path d="M${P2(px - pw * 0.5, shaftTop)}C${P2(px - pw * 0.5, yTop + capH * 0.45)} ${P2(px - pw * 0.9, yTop + capH * 0.35)} ${P2(px - pw * 0.9, yTop + capH * 0.12)}H${f(px + pw * 0.9)}C${P2(px + pw * 0.9, yTop + capH * 0.35)} ${P2(px + pw * 0.5, yTop + capH * 0.45)} ${P2(px + pw * 0.5, shaftTop)}Z" ${K.fs(col, 1)}/>` +
-      `<rect x="${f(px - pw * 0.8)}" y="${f(yTop - capH * 0.06)}" width="${f(pw * 1.6)}" height="${f(capH * 0.2)}" rx="${f(capH * 0.1)}" ${K.fs(col, 1)}/>` +
-      crescent(px, yTop - pw * 0.78, pw * 0.62, 0, -pw * 0.24, pw * 0.54, K.fs(P.luna, 1.1)) +
-      circ(px, yTop - pw * 0.98, pw * 0.26, K.fs(mix(P.luna, P.glow, 0.5), 0.8));
+      `<rect x="${f(px - pw * 0.8)}" y="${f(yTop - capH * 0.06)}" width="${f(pw * 1.6)}" height="${f(capH * 0.2)}" rx="${f(capH * 0.1)}" ${K.fs(col, 1)}/>`;
+    if (top === 'auto') {
+      s += crescent(px, yTop - pw * 0.78, pw * 0.62, 0, -pw * 0.24, pw * 0.54, K.fs(P.luna, 1.1)) +
+        circ(px, yTop - pw * 0.98, pw * 0.26, K.fs(mix(P.luna, P.glow, 0.5), 0.8));
+    }
   }
+  if (top !== 'auto' && top !== 'none') s += sym(top, px, yTop - pw * 0.88, pw * 0.84, K);
   if (serp) {
     const turns = 3.25, y0 = shaftBot - pw * 0.1, y1 = shaftTop + pw * 0.2, w = pw * 0.12, rad = pw / 2 + w * 0.6, N = 160;
     let run = [];
@@ -672,7 +1033,7 @@ function beyondFill(kind, L, K, st, u) {
     let s = rect(K.art ? K.paper : P.inner);
     for (let k = 1; k <= 9; k++) {
       const sc = 0.8 ** k, fill = K.art ? 'none' : (k % 2 ? mix(P.inner, P.stone, 0.5 * (1 - k / 11)) : P.inner);
-      s += `<path d="${o.d}" transform="translate(${P2(vx * (1 - sc), vy * (1 - sc))}) scale(${sc.toFixed(4)})" vector-effect="non-scaling-stroke" fill="${fill}" stroke="${P.line}" stroke-width="${f(K.lw * 0.9)}"${opa(1 - k * 0.07)}/>`;
+      s += `<path d="${o.d}" transform="translate(${P2(vx * (1 - sc), vy * (1 - sc))}) scale(${sc.toFixed(4)})" fill="${fill}" stroke="${P.line}" stroke-width="${(K.lw * 0.9 / sc).toFixed(2)}"${opa(1 - k * 0.07)}/>`;
     }
     return s + circ(vx, vy, a * 0.05, K.dot(P.glow));
   }
@@ -780,6 +1141,155 @@ function guidesPart(st, L, P) {
   return s + '</g>';
 }
 
+/* ---------- text on the door ----------
+   Letters become outlines (opentype.js) whenever the font covers them, so
+   text exports as real shapes. Scripts the browser must shape itself, such
+   as Devanagari, fall back to SVG text in the same font. */
+const texts = st => (st.texts || []).filter(t => t && typeof t.text === 'string' && t.text.trim());
+const tsize = t => clamp(+t.size || 1, 0.4, 2);
+const xmlEsc = str => str.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+const OUTLINE_OK = cp => cp < 0x590 || (cp >= 0x1D00 && cp <= 0x1EFF) || (cp >= 0x2000 && cp <= 0x2BFF) || (cp >= 0xFB00 && cp <= 0xFB06);
+const COMPLEX = /[\u0590-\u08FF\u0900-\u0DFF\u0E00-\u109F]/;
+const GOPT = { hinting: false, drawSVG: false, drawLayers: false };
+function fontRec(id) {
+  const F = T.Fonts;
+  if (!F) return null;
+  return F.get(id) || (F.known(id) && !F.failed(id) ? null : F.get('cinzel'));
+}
+function canOutline(F, str) {
+  if (!F || !F.font) return false;
+  for (const ch of str) {
+    if (/\s/.test(ch)) continue;
+    if (!OUTLINE_OK(ch.codePointAt(0)) || !F.font.hasChar(ch)) return false;
+  }
+  return true;
+}
+const familyOf = F => `'${F.family}','thr-tiro',serif`;
+let mctx = null;
+function measure(str, family, size, ls) {
+  if (!mctx) mctx = document.createElement('canvas').getContext('2d');
+  mctx.font = `${size}px ${family}`;
+  return mctx.measureText(str).width + ls * size * Math.max(0, Array.from(str).length - 1);
+}
+/* A line of text at one size: glyph outlines, or browser text as the fallback. */
+function runOf(t, F, size) {
+  const str = t.text.replace(/\s+/g, ' ').trim(), ls = clamp(t.spacing ?? 0.1, 0, 1);
+  if (canOutline(F, str)) {
+    const gl = [], font = F.font;
+    const end = font.forEachGlyph(str, 0, 0, size, { kerning: true, letterSpacing: ls }, (g, gx) => {
+      gl.push({ g, x: gx, adv: (g.advanceWidth || 0) * size / font.unitsPerEm });
+    });
+    return { mode: 'path', str, size, ls, gl, font, w: gl.length ? end - ls * size : 0 };
+  }
+  /* Indic letters look small beside Latin capitals at the same size */
+  const cx = COMPLEX.test(str), lsx = cx ? 0 : ls, family = familyOf(F), z = cx ? size * 1.2 : size;
+  return { mode: 'text', str, size: z, ls: lsx, family, w: measure(str, family, z, lsx) };
+}
+function fitRun(t, size, maxW) {
+  const F = fontRec(t.font);
+  if (!F) return null;
+  const run = runOf(t, F, size);
+  return run.w > maxW && run.w > 0 ? runOf(t, F, size * maxW / run.w) : run;
+}
+function cmdsD(cmds, tf) {
+  let d = '';
+  for (const c of cmds) {
+    if (c.type === 'Z') { d += 'Z'; continue; }
+    const p = tf(c.x, c.y);
+    if (c.type === 'M' || c.type === 'L') d += c.type + P2(p[0], p[1]);
+    else if (c.type === 'Q') { const q = tf(c.x1, c.y1); d += 'Q' + P2(q[0], q[1]) + ' ' + P2(p[0], p[1]); }
+    else if (c.type === 'C') { const q = tf(c.x1, c.y1), r2 = tf(c.x2, c.y2); d += 'C' + P2(q[0], q[1]) + ' ' + P2(r2[0], r2[1]) + ' ' + P2(p[0], p[1]); }
+  }
+  return d;
+}
+function textPaint(style, K, size) {
+  const P = K.P, edge = Math.max(0.5, Math.min(K.lw * 0.8, size * 0.05));
+  if (style === 'ink') return `fill="${P.line}"`;
+  if (style === 'outline' || K.art) return `fill="${K.art ? K.paper : 'none'}" stroke="${P.line}" stroke-width="${f(edge)}"`;
+  return `fill="${K.metal}" stroke="${P.line}" stroke-width="${f(edge * 2)}" paint-order="stroke"`;
+}
+/* Draw a run centred on cx with its baseline at y. */
+function drawRun(run, cx, y, K, style) {
+  if (!run || !run.str) return '';
+  const paint = textPaint(style, K, run.size);
+  if (run.mode === 'path') {
+    const x0 = cx - run.w / 2;
+    let d = '';
+    run.gl.forEach(({ g, x }) => { d += cmdsD(g.getPath(0, 0, run.size, GOPT, run.font).commands, (u, v) => [x0 + x + u, y + v]); });
+    return d ? `<path d="${d}" ${paint}/>` : '';
+  }
+  return `<text x="${f(cx + run.ls * run.size / 2)}" y="${f(y)}" text-anchor="middle" font-family="${run.family}" font-size="${f(run.size)}"${run.ls ? ` letter-spacing="${f(run.ls * run.size)}"` : ''} ${paint}>${xmlEsc(run.str)}</text>`;
+}
+/* Text centred at the top of a circle, reading clockwise, letters upright to the curve. */
+const ARC_SPAN = 1.2;
+function arcText(t, size, cx, cy, R, K, id, lim) {
+  const span = Math.min(ARC_SPAN, Math.asin(Math.min(1, lim / R))), run = fitRun(t, size, R * 2 * span);
+  if (!run || !run.str) return '';
+  const paint = textPaint(t.style, K, run.size);
+  if (run.mode === 'path') {
+    let d = '';
+    const half = run.w / 2;
+    run.gl.forEach(({ g, x, adv }) => {
+      const phi = -PI / 2 + (x + adv / 2 - half) / R, rot = phi + PI / 2, cs = Math.cos(rot), sn = Math.sin(rot);
+      const px = cx + R * Math.cos(phi), py = cy + R * Math.sin(phi);
+      d += cmdsD(g.getPath(0, 0, run.size, GOPT, run.font).commands, (u, v) => { const uu = u - adv / 2; return [px + uu * cs - v * sn, py + uu * sn + v * cs]; });
+    });
+    return d ? `<path d="${d}" ${paint}/>` : '';
+  }
+  const p0 = polar(cx, cy, R, -PI / 2 - span - 0.4), p1 = polar(cx, cy, R, -PI / 2 + span + 0.4);
+  return `<path id="${id}" d="M${P2(p0[0], p0[1])}A${f(R)} ${f(R)} 0 0 1 ${P2(p1[0], p1[1])}" fill="none"/>` +
+    `<text font-family="${run.family}" font-size="${f(run.size)}"${run.ls ? ` letter-spacing="${f(run.ls * run.size)}"` : ''} ${paint}><textPath href="#${id}" startOffset="50%" text-anchor="middle">${xmlEsc(run.str)}</textPath></text>`;
+}
+/* A Roman tablet with dovetail handles (tabula ansata) to carry an inscription. */
+function plate(cx, y, w, h, K) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, e = h * 0.42, at = K.fs(mix(K.P.stone, K.P.line, 0.1), 1);
+  return poly([[x0, y + h * 0.18], [x0 - e, y + h / 2], [x0, y + h * 0.82]], at) + poly([[x1, y + h * 0.18], [x1 + e, y + h / 2], [x1, y + h * 0.82]], at) +
+    `<rect x="${f(x0)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" ${at}/>` +
+    `<rect x="${f(x0 + 4)}" y="${f(y + 4)}" width="${f(w - 8)}" height="${f(h - 8)}" ${K.st(0.5)}/>`;
+}
+/* Lines of text on a tablet whose top is at y. */
+function plateText(items, sz, pad, cx, y, h, maxW, K) {
+  const runs = items.map((t, i) => fitRun(t, sz[i], maxW));
+  const w = Math.max(a0w(runs), sz[0] * 2) + pad * 3;
+  let s = plate(cx, y, w, h, K), yy = y + pad;
+  runs.forEach((run, i) => { yy += sz[i] * 0.9; s += drawRun(run, cx, yy, K, items[i].style); yy += sz[i] * 0.32; });
+  return s;
+}
+const a0w = runs => runs.reduce((m, r) => Math.max(m, r ? r.w : 0), 0);
+function pillarParts(str) {
+  if (str.includes('/')) { const i = str.indexOf('/'); return [str.slice(0, i).trim(), str.slice(i + 1).trim()]; }
+  const w = str.trim().split(/\s+/);
+  if (w.length > 1) { const h = Math.ceil(w.length / 2); return [w.slice(0, h).join(' '), w.slice(h).join(' ')]; }
+  return [str.trim(), str.trim()];
+}
+const graphemes = str => (typeof Intl !== 'undefined' && Intl.Segmenter
+  ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str), x => x.segment) : Array.from(str));
+/* Letters stacked one under another, centred between y0 and y1. */
+function columnText(t, part, size0, px, y0, y1, K) {
+  const F = fontRec(t.font);
+  if (!F || !part) return '';
+  const ch = graphemes(part), lead = 1.08 + clamp(t.spacing ?? 0.1, 0, 1);
+  let size = size0;
+  if (ch.length * size * lead > y1 - y0) size = (y1 - y0) / (ch.length * lead);
+  const step = size * lead, ys = (y0 + y1) / 2 - ch.length * step / 2 + size * 0.86;
+  let s = '';
+  ch.forEach((c, i) => { if (c.trim()) s += drawRun(runOf({ text: c, spacing: 0 }, F, size), px, ys + i * step, K, t.style); });
+  return s;
+}
+/* Which fonts the design's text needs: all to load, and those drawn as browser
+   text (whose files must be inlined in exported pictures). */
+T.textNeeds = st => {
+  const load = new Set(), browser = new Set();
+  texts(st).forEach(t => {
+    const id = T.Fonts && T.Fonts.known(t.font) ? t.font : 'cinzel', F = T.Fonts && T.Fonts.get(id);
+    load.add(id);
+    const str = t.text.replace(/\s+/g, ' ').trim();
+    if (/[^\u0000-\u058F\u1D00-\u1EFF\u2000-\u2BFF\uFB00-\uFB06]/.test(str)) load.add('tiro');
+    if (F && !canOutline(F, str)) { browser.add(id); browser.add('tiro'); }
+  });
+  return { load: [...load], browser: [...browser] };
+};
+
 /* ---------- the whole scene ---------- */
 let uid = 0;
 function palette(id) { return T.PALETTES.find(p => p.id === id) || T.PALETTES[0]; }
@@ -789,6 +1299,7 @@ T.render = (st, opt = {}) => {
   const sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
   const K = makeK(P, { art, lw: 2.3 * st.weight, p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky });
   const { W, H, gy, c, a, Hd, g, o, out } = L, nF = st.frames, u = 't' + (++uid);
+  const tx = texts(st);
   const half = (side) => `<rect x="${side < 0 ? -10 : c}" y="-10" width="${f(c + 10)}" height="${H + 20}"/>`;
   let defs = `<clipPath id="${u}op"><path d="${o.d}"/></clipPath><clipPath id="${u}gr"><rect x="-10" y="-10" width="${W + 20}" height="${f(gy + 10)}"/></clipPath>` +
     `<clipPath id="${u}hl">${half(-1)}</clipPath><clipPath id="${u}hr">${half(1)}</clipPath>` +
@@ -887,13 +1398,38 @@ T.render = (st, opt = {}) => {
     s += `<rect x="${f(c - hs)}" y="${f(y)}" width="${f(2 * hs)}" height="${f(sh)}" ${K.fs(mix(P.stone, P.line, 0.1 + i * 0.03), 0.9)}/>`;
   }
   s += seg(0, gy, W, gy, K.st(1));
+  /* a symbol drawn on the ground before the door, seen in perspective */
+  if (st.ground && st.ground !== 'none') {
+    const depth = H - yf, k = 0.36, gr = Math.min(a * 1.25, W * 0.4, depth * 0.44 / k);
+    if (gr > 20) s += `<g transform="translate(${P2(c, yf + depth * 0.5)}) scale(1 ${k})">${sym(st.ground, 0, 0, gr, K)}</g>`;
+  }
 
   /* pillars */
   if (st.pillars) {
     const off = out.w + L.gap + L.pw / 2, yTop = Math.min(o.s, gy - (gy - out.top) * 0.62) - a * 0.1;
     [-1, 1].forEach(side => {
       const solar = (side < 0) === st.sunLeft;
-      s += pillar(c + side * off, L.pw, yTop, gy, solar, K, st.serpents === 'pillars');
+      s += pillar(c + side * off, L.pw, yTop, gy, solar, K, st.serpents === 'pillars', (side < 0 ? st.pillarL : st.pillarR) || 'auto');
+    });
+  }
+
+  /* text on the steps and down the pillars */
+  tx.filter(t => t.place === 'step').forEach((t, k) => {
+    if (nS > 0) {
+      const i = Math.min(k, nS - 1), y = gy + i * sh, hs = out.w + a * 0.14 + (i + 1) * sh * 1.4, z = Math.min(sh * 0.74 * tsize(t), sh * 0.86);
+      s += drawRun(fitRun(t, z, hs * 1.84), c, y + sh * 0.5 + z * 0.36, K, t.style);
+    } else if (k === 0) {
+      /* no steps: a threshold stone to carry it */
+      const z = a * 0.12 * tsize(t), run = fitRun(t, z, out.w * 2.2), hs = Math.max(out.w + a * 0.1, (run ? run.w : 0) / 2 + z), th = z * 1.5;
+      s += `<rect x="${f(c - hs)}" y="${f(gy)}" width="${f(2 * hs)}" height="${f(th)}" ${K.fs(mix(P.stone, P.line, 0.12), 0.9)}/>` + drawRun(run, c, gy + th * 0.5 + z * 0.36, K, t.style);
+    }
+  });
+  if (st.pillars) {
+    const off = out.w + L.gap + L.pw / 2, yTop = Math.min(o.s, gy - (gy - out.top) * 0.62) - a * 0.1;
+    const y0 = yTop + L.pw * 0.85, y1 = gy - L.pw * 0.7;
+    tx.filter(t => t.place === 'pillars').forEach(t => {
+      const [lp, rp] = pillarParts(t.text.replace(/\s+/g, ' ').trim());
+      s += columnText(t, lp, L.pw * 0.62 * tsize(t), c - off, y0, y1, K) + columnText(t, rp, L.pw * 0.62 * tsize(t), c + off, y0, y1, K);
     });
   }
 
@@ -915,21 +1451,53 @@ T.render = (st, opt = {}) => {
   /* beyond, doors and what is drawn on them */
   let ov = '';
   const kun = st.serpents === 'kundalini', kb = gy - a * 0.12, kt = o.top + (gy - o.top) * 0.17;
+  /* With the serpents on, the heart symbol sits at the heart chakra, where they cross for the fourth time. */
+  const hasHeart = st.heart && st.heart !== 'none', hy = kun ? (kb + kt) / 2 : o.cy ?? o.s + (gy - o.s) * 0.36;
+  if (st.leaves !== 'none' && ((st.leafL && st.leafL !== 'none') || (st.leafR && st.leafR !== 'none'))) {
+    /* one symbol on each door, in the panel farther from the heart symbol */
+    const yt = o.top - 4, v0 = Math.min(0.5, (o.s - yt) / (gy - yt) + 0.03), mid = v0 + (1 - v0) * 0.47;
+    const up = { y: lerp(yt, gy, (v0 + mid) / 2), h: (mid - v0) * (gy - yt) }, lo = { y: lerp(yt, gy, (mid + 0.95) / 2), h: (0.95 - mid) * (gy - yt) };
+    const pan = !hasHeart && !kun ? up : Math.abs(up.y - hy) >= Math.abs(lo.y - hy) ? up : lo;
+    const lr = Math.min(o.hw * 0.3, pan.h * 0.36);
+    [['leafL', -1], ['leafR', 1]].forEach(([k, sd]) => { if (st[k] && st[k] !== 'none') ov += sym(st[k], c + sd * o.hw * 0.5, pan.y, lr, K); });
+  }
   if (kun) ov += kundalini(c, kb, kt, o.hw * 0.34, a * 0.045, K);
-  if (st.heart !== 'none') {
-    /* With the serpents on, the symbol sits at the heart chakra, where they cross for the fourth time. */
-    const hy = kun ? (kb + kt) / 2 : o.cy ?? o.s + (gy - o.s) * 0.36;
+  if (hasHeart) {
     const hr = kun ? Math.min(a * 0.42, (kb - kt) * 0.1) : Math.min(a * 0.6, (gy - (o.cy ?? o.s)) * 0.32);
     ov += sym(st.heart, c, hy, hr, K);
+  }
+  const doorT = tx.filter(t => t.place === 'doors');
+  if (doorT.length) {
+    /* on the rail between the panels */
+    const yt = o.top - 4, v0 = Math.min(0.5, (o.s - yt) / (gy - yt) + 0.03), mid = v0 + (1 - v0) * 0.47;
+    let y = lerp(yt, gy, mid);
+    doorT.forEach((t, i) => { const z = a * 0.15 * tsize(t); if (i) y += z * 1.25; ov += drawRun(fitRun(t, z, o.hw * 1.72), c, y + z * 0.36, K, t.style); });
   }
   s += `<g clip-path="url(#${u}op)">` + beyondFill(st.beyond, L, K, st, u);
   s += st.leaves === 'none' ? ov : leavesPart(st, L, K, u, ov);
   s += '</g>' + `<path d="${o.d}" ${K.st(1.4)}/>`;
 
+  /* text over the arch and on the tablet */
+  if (L.arch) {
+    L.arch.items.forEach((t, i) => {
+      s += L.arch.flat ? drawRun(fitRun(t, L.arch.sz[i], out.w * 2.6), c, L.arch.lines[i], K, t.style)
+        : arcText(t, L.arch.sz[i], c, L.arch.cy, L.arch.rings[i], K, `${u}ta${i}`, L.arch.lim);
+    });
+  }
+  if (L.tablet) s += plateText(L.tablet.items, L.tablet.sz, L.tablet.pad, c, L.tablet.y, L.tablet.h, Math.min(W - 220, Math.max(out.w * 2.4, a * 3)), K);
+
   /* crown */
   if (L.cr) s += sym(st.crown, c, L.crownY, L.cr, K);
 
+  /* caption on a tablet at the foot of the picture */
+  const capT = tx.filter(t => t.place === 'caption');
+  if (capT.length) {
+    const sz = capT.map(t => a * 0.17 * tsize(t)), pad = a * 0.07, bh = pad * 2 + sz.reduce((m, z) => m + z * 1.22, 0);
+    s += plateText(capT, sz, pad, c, H - 16 - bh, bh, W - 220, K);
+  }
+
   s += guidesPart(st, L, P);
+  if (opt.fontCSS) defs += `<style>${opt.fontCSS}</style>`;
   const size = opt.size ? ` width="${opt.size[0]}" height="${opt.size[1]}"` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"${size} preserveAspectRatio="xMidYMid meet" stroke-linejoin="round" stroke-linecap="round"><defs>${defs}</defs>${s}</svg>`;
 };
@@ -943,10 +1511,28 @@ T.archIcon = shape => {
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${fr.d}${o.d}" fill-rule="evenodd" fill="#3b3645" stroke="#efe6d6" stroke-width="2.2" stroke-linejoin="round"/><path d="${o.d}" fill="#0c1230" stroke="#e8b04a" stroke-width="2.2"/></svg>`;
 };
 T.symIcon = (kind, n = 7) => {
+  if (kind === 'auto') {
+    const K = makeK(ICON_P, { lw: 2.2, p: 0.5, n, sunLeft: true });
+    return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">${sunSym(30, 50, 26, K, 10)}${moonSym(72, 50, 26, K)}</svg>`;
+  }
   if (kind === 'none') return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="#7d7488" stroke-width="3" stroke-dasharray="6 7"/></svg>';
   const K = makeK(ICON_P, { lw: kind === 'sriyantra' || kind === 'flower' ? 1.3 : 2.2, p: 0.5, n, sunLeft: true });
   return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">${sym(kind, 50, 50, 43, K)}</svg>`;
 };
+/* One symbol on its own, in a design's palette (for previews). */
+T.symbolSVG = (kind, st) => {
+  const P = palette(st.palette), art = !!(st.art || P.art), sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
+  const K = makeK(P, { art, lw: 2.3, p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky });
+  return `<svg viewBox="0 0 200 200" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><rect width="200" height="200" fill="${sky}"/>${sym(kind, 100, 100, 84, K)}</svg>`;
+};
+/* The style the design draws symbols in, for the symbol editor. */
+T.symStyle = st => {
+  const P = palette(st.palette), art = !!(st.art || P.art), sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
+  return { K: makeK(P, { art, lw: 2.3 * (st.weight || 1), p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky }), sky };
+};
+T.shapeD = shapeD;
+T.spiralPts = spiralPts;
+T.isClosed = isClosed;
 T.mix = mix;
 T.rng = rng;
 })();

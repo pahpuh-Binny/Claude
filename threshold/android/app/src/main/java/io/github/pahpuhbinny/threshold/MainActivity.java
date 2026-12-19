@@ -18,6 +18,8 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -42,15 +44,19 @@ import java.io.OutputStream;
  *
  * The web app hands finished pictures to {@link NativeBridge}, which
  * writes them to the phone's Pictures or Download folder, or passes
- * them to another app through the share sheet.
+ * them to another app through the share sheet. A file input in the page
+ * (used to add a font) opens the phone's file picker.
  */
 public class MainActivity extends Activity {
 
     private static final String ASSET_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + ASSET_HOST + "/assets/www/index.html";
     private static final String FOLDER = "Threshold";
+    private static final int PICK_FILE = 7;
 
     private WebView webView;
+    /** The page's file input waiting for the file picker to answer. */
+    private ValueCallback<Uri[]> pendingChooser;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -145,7 +151,46 @@ public class MainActivity extends Activity {
             }
         });
 
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (pendingChooser != null) {
+                    pendingChooser.onReceiveValue(null);
+                }
+                pendingChooser = callback;
+                // Font files come with many different types, so allow any file
+                // and let the page check it.
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(pick, "Choose a font file"), PICK_FILE);
+                } catch (ActivityNotFoundException e) {
+                    pendingChooser = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+                return true;
+            }
+        });
+
         webView.addJavascriptInterface(new NativeBridge(), "ThresholdAndroid");
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != PICK_FILE) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        if (pendingChooser == null) {
+            return;
+        }
+        Uri picked = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        pendingChooser.onReceiveValue(picked == null ? null : new Uri[] {picked});
+        pendingChooser = null;
     }
 
     /**
@@ -271,7 +316,7 @@ public class MainActivity extends Activity {
         webView.saveState(outState);
     }
 
-    /** Back first leaves full view or zoom, then leaves the app. */
+    /** Back first closes the symbol editor, then leaves full view or zoom, then leaves the app. */
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {

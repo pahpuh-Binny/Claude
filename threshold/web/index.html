@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Threshold</title>
-<meta name="claude:search" content="Threshold is a visualizer for esoteric doors and gateways, made as a reference for drawing and painting. Pick an arch shape, balance a sun-to-moon polarity slider, and add sacred geometry, serpents, tadpole swirls, the nine grahas of Indian astrology, a long river beyond the door and star-filled skies. Export PNG, black-and-white PNG and SVG, with golden-ratio and vesica guides for tracing.">
+<meta name="claude:search" content="Threshold is a visualizer for esoteric doors and gateways, made as a reference for drawing and painting. Pick an arch shape, balance a sun-to-moon polarity slider, and add sacred geometry, serpents, tadpole swirls, the nine grahas of Indian astrology, a long river beyond the door and star-filled skies. Place Hindu and alchemical symbols with their meanings, carve inscriptions in bundled or your own fonts, and draw your own symbols with compass, straightedge and flower-of-life guides. Export PNG, black-and-white PNG and SVG, with golden-ratio and vesica guides for tracing.">
 <meta name="theme-color" content="#15131a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -38,6 +38,7 @@
 <nav id="tabs" role="tablist" aria-label="Controls">
   <button type="button" role="tab" data-tab="form" aria-controls="p-form">Door</button>
   <button type="button" role="tab" data-tab="symbols" aria-controls="p-symbols">Symbols</button>
+  <button type="button" role="tab" data-tab="text" aria-controls="p-text">Text</button>
   <button type="button" role="tab" data-tab="sky" aria-controls="p-sky">Sky</button>
   <button type="button" role="tab" data-tab="guides" aria-controls="p-guides">Guides</button>
   <button type="button" role="tab" data-tab="color" aria-controls="p-color">Color</button>
@@ -48,6 +49,7 @@
 <section id="panel">
   <div role="tabpanel" id="p-form"></div>
   <div role="tabpanel" id="p-symbols" hidden></div>
+  <div role="tabpanel" id="p-text" hidden></div>
   <div role="tabpanel" id="p-sky" hidden></div>
   <div role="tabpanel" id="p-guides" hidden></div>
   <div role="tabpanel" id="p-color" hidden></div>
@@ -74,7 +76,10 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="data.js"></script>
+<script src="vendor/opentype.min.js"></script>
+<script src="fonts.js"></script>
 <script src="geometry.js"></script>
+<script src="draw.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,14 +1,47 @@
-This folder contains the Latin subsets of three font families, each
-distributed under the SIL Open Font License, Version 1.1:
+The fonts in this folder (the interface fonts) and in text/ (the fonts for
+text on the door) are each distributed under the SIL Open Font License,
+Version 1.1. The interface fonts are Latin subsets.
 
-Atkinson Hyperlegible
-Copyright 2020 Braille Institute of America, Inc.
+Interface
 
-Baloo 2
-Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)
+Alegreya Sans
+Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
 
-DM Mono
-Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
+Cinzel
+Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+
+Text on the door (text/)
+
+Cinzel (cinzel.ttf)
+Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+
+Cinzel Decorative (cinzeldeco.ttf)
+Copyright 2012 Natanael Gama (info@ndiscovered.com), with Reserved Font Name 'Cinzel'
+
+IM Fell English (fell.ttf)
+Copyright 2007 Igino Marini (www.iginomarini.com), with Reserved Font Name IM FELL English Roman
+
+UnifrakturMaguntia (fraktur.ttf)
+Copyright 2010 j. 'mach' wust, with Reserved Font Name UnifrakturMaguntia
+Copyright 2009 Peter Wiegel
+
+Uncial Antiqua (uncial.ttf)
+Copyright 2011 Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Name "Uncial Antiqua"
+
+Metamorphous (metamorphous.ttf)
+Copyright 2011 Sorkin Type Co (www.sorkintype.com), with Reserved Font Name "Metamorphous"
+
+Almendra (almendra.ttf)
+Copyright 2011-2012 Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
+
+Great Vibes (vibes.ttf)
+Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)
+
+Yatra One (yatra.ttf)
+Copyright 2014 The Yatra Project Authors
+
+Tiro Devanagari Sanskrit (tiro.ttf)
+Copyright 2020 The Indigo Project Authors (https://github.com/TiroTypeworks/Indigo)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
