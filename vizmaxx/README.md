@@ -1,0 +1,56 @@
+# VizMaxx
+
+A full-screen, very customizable music and art visualizer for the browser, styled after classic desktop media players. It reacts to a **microphone**, a **camera**, your own **music or video files**, a **picture**, or a **built-in demo track** synthesised live in the browser.
+
+Everything runs locally in the browser: no installs and no uploads. Nothing you play, film or load leaves your device.
+
+## Run it
+
+- **On a computer:** open `index.html` in Chrome, Edge, Firefox or Safari. For the mic and camera, the browser asks for permission the first time.
+- **Served:** run `python3 -m http.server` inside this folder, then visit `http://localhost:8000`. On a phone, the page has to be served over `https` for the mic and camera to work.
+- **Inside Claude:** the published artifact runs everything except the live mic and camera, which Claude's frame blocks. Music, video, pictures and the demo all work there.
+
+## What's in it
+
+| Part | What it does |
+| --- | --- |
+| **Player deck** | LCD with time, a scrolling title, a mini spectrum, live BPM and FPS; transport, seek, volume, shuffle, repeat; source buttons; preset switcher. Drag it anywhere by its title bar. |
+| **13 scenes** | Plasma flow, Hyper tunnel, Kaleido bloom, Julia trip, Vortex spiral, Star warp, Liquid dream, Sonic rings, Hex pulse, Camera prism, Neon scope, Mandala, Fractal fold. All are GPU shaders. |
+| **Trails** | Each frame feeds back into the next, zoomed, twisted, wobbled and hue-drifted, with three blend modes (smoke, glow, melt). |
+| **Colour** | 16 palettes, a 5-stop gradient editor, rainbow spin, single colour, or colours sampled live from the **camera or picture**. Colour cycling, and colour jumps on beats, bass, treble, pitch or camera motion. |
+| **Colour EQ** | 10 bands, from 31 Hz to 16 kHz. Each band has its own colour and level slider, and glows as loudly as that part of the music plays. It can paint the whole visual, or colour the visualizer bars. Includes band colour sets and level shapes. |
+| **Audio EQ** | A real 10-band graphic equalizer with preamp, response curve and 11 presets. It shapes what you hear and what the visuals react to. |
+| **Classic visualizer layer** | Spectrum bars (LED segments, falling peaks), mirror bars, dot matrix, circle spectrum, oscilloscope, radial wave, waterfall, and beat particles. |
+| **Effects** | Glow, chromatic split, beat flash, screen mirrors (2-, 4- and 8-way), pixelate, posterize, invert, scanlines, film grain, vignette, brightness, contrast, saturation, hue rotate. |
+| **Camera / video / art layer** | Six blends (mix, screen, thermal colourize, multiply, neon edges, difference), optionally sent through the kaleidoscope. With no sound playing, **your movement drives the visuals**. |
+| **Presets** | 17 built-in looks, Chaos (randomise everything), Autopilot (timed or on the beat), save your own, and share a look as a copyable code. |
+| **Extras** | Snapshot to PNG, record video (WebM) with sound, 6 player skins, panel opacity, render quality, auto-hiding controls, drag-and-drop files, fullscreen. |
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| Space | Play / pause |
+| F | Fullscreen (or double-click the visuals) |
+| H | Hide / show all controls |
+| E / L | Control room / playlist |
+| R | Chaos |
+| ← → | Previous / next preset |
+| 1–9, 0 | Jump to a scene |
+| [ ] | Previous / next palette |
+| ↑ ↓ | Volume |
+| M C D O | Mic, camera, demo, open files |
+| S | Snapshot |
+| A | Autopilot |
+
+Drag on the visuals to move their centre; scroll to zoom.
+
+## Files
+
+- `index.html`: the page and the player markup
+- `styles.css`: layout and the six skins
+- `js/shaders.js`: the WebGL2 scene and post-processing shaders
+- `js/audio.js`: audio graph (sources, EQ, analyser, recorder) and the synthesised demo track
+- `js/app.js`: analysis, beat detection, colour engine, renderer, visualizer overlay, presets and UI
+
+Plain scripts with no build step, so the app also works when opened straight from disk.
