@@ -375,6 +375,9 @@ function uploadCam() {
 const permPolicy = document.permissionsPolicy || document.featurePolicy;
 const allows = f => !!navigator.mediaDevices && !!navigator.mediaDevices.getUserMedia && (!permPolicy || !permPolicy.allowsFeature || permPolicy.allowsFeature(f));
 const CAN = { cam: allows('camera'), mic: allows('microphone') };
+// Inside the VizMaxx Android app, the page gets a native bridge.
+const ANDROID = window.VizMaxxAndroid || null;
+const HAS_SYS = (() => { try { return !!(ANDROID && ANDROID.hasSystemAudio()); } catch (e) { return false; } })();
 const BLOCKED_MSG = 'This view blocks the camera and microphone. Music, video, picture files and the demo all work here. For live mic and camera, open the VizMaxx files in their own browser tab.';
 function mediaError(e, what) {
   if (e && e.name === 'NotAllowedError') toast(`${what} permission was refused. Allow it from the browser's address bar, then try again.`, 5000);
@@ -443,7 +446,7 @@ const A = { bass: 0, mid: 0, treb: 0, level: 0, beat: 0, centroid: 0, motion: 0,
 const AG = { bass: 0.2, mid: 0.2, treb: 0.2, level: 0.1, motion: 0.05, bands: 0.2 };
 let logMap = null, logRate = 0;
 function buildLogMap() {
-  const sr = VZA.ctx ? VZA.ctx.sampleRate : 48000;
+  const sr = VZA.kind === 'system' ? sysRate : VZA.ctx ? VZA.ctx.sampleRate : 48000;
   if (logMap && sr === logRate) return;
   logRate = sr;
   const binHz = sr / 2048;
@@ -488,6 +491,95 @@ function ghost(t) {
     FFT[i] = clamp(v * 230, 0, 255);
   }
   for (let i = 0; i < 2048; i++) WAV[i] = 128 + 70 * kick * Math.sin(i * 0.04 + t * 4) + 25 * Math.sin(i * 0.23 - t * 7) * sway;
+}
+
+/* phone audio (Android app): raw samples from the bridge, analysed here like an AnalyserNode would */
+let sysRate = 48000, sysEqTick = 0, sysQuiet = 0, sysHinted = false;
+const SYSN = 2048;
+const sysRe = new Float32Array(SYSN), sysIm = new Float32Array(SYSN), sysX = new Float32Array(SYSN);
+const sysSm = new Float32Array(SYSN / 2), sysEq = new Float32Array(SYSN / 2).fill(1);
+const sysWin = new Map(), sysRev = new Map();
+function blackman(n) {
+  let w = sysWin.get(n);
+  if (!w) {
+    w = new Float32Array(n);
+    for (let i = 0; i < n; i++) w[i] = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / n) + 0.08 * Math.cos(4 * Math.PI * i / n);
+    sysWin.set(n, w);
+  }
+  return w;
+}
+function fft(re, im, n) {
+  let rev = sysRev.get(n);
+  if (!rev) {
+    rev = new Uint16Array(n);
+    const bits = Math.log2(n);
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+    sysRev.set(n, rev);
+  }
+  for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let size = 2; size <= n; size <<= 1) {
+    const h = size >> 1, step = -2 * Math.PI / size;
+    for (let k = 0; k < h; k++) {
+      const wr = Math.cos(step * k), wi = Math.sin(step * k);
+      for (let i = k; i < n; i += size) {
+        const j = i + h;
+        const tr = re[j] * wr - im[j] * wi, ti = re[j] * wi + im[j] * wr;
+        re[j] = re[i] - tr; im[j] = im[i] - ti;
+        re[i] += tr; im[i] += ti;
+      }
+    }
+  }
+}
+function sysFrame(dt) {
+  let s = '';
+  try { s = ANDROID.systemAudioFrame(); } catch (e) { s = ''; }
+  const semi = s.indexOf(';');
+  let bin = '';
+  if (semi > 0) { try { bin = atob(s.slice(semi + 1)); } catch (e) { bin = ''; } }
+  const len = bin.length >> 1;
+  let n = SYSN;
+  while (n > len && n > 256) n >>= 1;
+  if (len < n) { sysSm.fill(0); FFT.fill(0); WAV.fill(128); return; }
+  const rate = +s.slice(0, semi) || 48000;
+  if (rate !== sysRate) { sysRate = rate; logMap = null; sysEqTick = 0; }
+  const off = len - n, w = blackman(n);
+  let rms = 0;
+  for (let i = 0; i < n; i++) {
+    const p = (off + i) * 2;
+    let v = bin.charCodeAt(p) | (bin.charCodeAt(p + 1) << 8);
+    if (v >= 32768) v -= 65536;
+    const x = v / 32768;
+    sysX[i] = x; rms += x * x;
+    sysRe[i] = x * w[i]; sysIm[i] = 0;
+  }
+  rms = Math.sqrt(rms / n);
+  fft(sysRe, sysIm, n);
+  // the audio equalizer and preamp shape what the visuals hear, as they do for files
+  if (--sysEqTick <= 0) {
+    sysEqTick = 30;
+    try {
+      const fr = new Float32Array(SYSN / 2);
+      for (let k = 0; k < fr.length; k++) fr[k] = Math.max(1, k * sysRate / SYSN);
+      const mag = VZA.response(fr), pre = Math.pow(10, S.preamp / 20);
+      for (let k = 0; k < fr.length; k++) sysEq[k] = mag[k] * pre;
+    } catch (e) { sysEq.fill(1); }
+  }
+  // spread n/2 bins over the 1024-bin layout the rest of the analysis expects (bin = rate / 2048)
+  const half = n >> 1, scale = n / SYSN;
+  for (let k = 0; k < SYSN / 2; k++) {
+    const j = Math.min(half - 1, Math.floor(k * scale));
+    const m = Math.hypot(sysRe[j], sysIm[j]) / n;
+    sysSm[k] = sysSm[k] * 0.72 + m * 0.28;
+    const db = 20 * Math.log10(sysSm[k] * sysEq[k] + 1e-12);
+    FFT[k] = clamp((db + 100) / 70 * 255, 0, 255);
+  }
+  for (let i = 0; i < 2048; i++) WAV[i] = clamp(128 + sysX[Math.floor(i * n / 2048)] * 128, 0, 255);
+  // a gentle hint when nothing is coming through
+  sysQuiet = rms < 0.002 ? sysQuiet + dt : 0;
+  if (sysQuiet > 12 && !sysHinted) {
+    sysHinted = true;
+    toast('No sound from the phone yet. Start music in another app. A few apps do not let other apps hear them; for those, use the mic.', 7000);
+  }
 }
 
 /* camera analysis: 48x36 thumbnail -> motion, per-column spectrum, palette */
@@ -536,7 +628,8 @@ function camAnalyze(forcePalette) {
 let beatAvg = 0, lastBeat = 0, prevE = 0;
 const beatTimes = [];
 function analyze(dt, t) {
-  const audioOn = !!VZA.kind && !!VZA.analyser;
+  const sysOn = VZA.kind === 'system';
+  const audioOn = sysOn || (!!VZA.kind && !!VZA.analyser);
   const camLive = !!VS && (VS.kind === 'cam' || VS.kind === 'video');
   let useA, useC;
   switch (S.drive) {
@@ -549,7 +642,8 @@ function analyze(dt, t) {
 
   let bass = 0, mid = 0, treb = 0, level = 0, e = 0, motion = 0;
   if (useA) {
-    if (audioOn) { VZA.analyser.getByteFrequencyData(FFT); VZA.analyser.getByteTimeDomainData(WAV); }
+    if (sysOn) sysFrame(dt);
+    else if (audioOn) { VZA.analyser.getByteFrequencyData(FFT); VZA.analyser.getByteTimeDomainData(WAV); }
     else ghost(t);
     fillLog();
     const rb = avgLog(30, 150), rm = avgLog(150, 2000), rt = avgLog(2000, 12000);
@@ -1067,6 +1161,32 @@ async function startMic() {
   } catch (e) { mediaError(e, 'Microphone'); }
   updateStatus();
 }
+let sysPending = 0;
+function startSys() {
+  if (!HAS_SYS) { toast('Phone audio works in the VizMaxx Android app.', 4000); return; }
+  if (sysPending && performance.now() - sysPending < 15000) return; // the consent screen is already up
+  sysPending = performance.now();
+  toast('Android will ask to record or share your screen. VizMaxx uses only the sound, never the picture.', 7000);
+  try { ANDROID.startSystemAudio(); } catch (e) { sysPending = 0; toast('Phone audio could not start.'); }
+}
+// the Android app reports how phone audio is going
+window.vzSys = (state, detail) => {
+  sysPending = 0;
+  if (state === 'on') {
+    if (VZA.kind !== 'system') VZA.useExternal('system', () => { try { ANDROID.stopSystemAudio(); } catch (e) { /* app gone */ } });
+    audEl.pause(); vidEl.pause();
+    if (VS && VS.kind === 'video') setVisual(null);
+    sysQuiet = 0; sysHinted = false; sysEqTick = 0;
+    setTitle("Phone audio · play music in any app and it drives the trip");
+    toast('Phone audio is on. Play music in any app, then come back. Stop it here or from the notification.', 6000);
+  } else if (state === 'off' || state === 'error') {
+    if (VZA.kind === 'system') { VZA.release(); setTitle('Ghost signal: pick a source to start the trip'); }
+    if (state === 'error') toast(detail === 'mix' ? 'This phone does not let apps listen to its sound output. Use the mic instead.' : 'Phone audio could not start. Try again, or use the mic.', 6000);
+  } else if (state === 'denied') {
+    toast(detail === 'mic' ? 'Phone audio needs the microphone/audio permission. Allow it in Android settings, then try again.' : 'Sharing was cancelled, so phone audio is off. VizMaxx would only use the sound.', 6000);
+  }
+  updateStatus();
+};
 function stopAll() {
   if (VZA.kind === 'file') { const el = curEl(); el.pause(); el.currentTime = 0; }
   VZA.stop();
@@ -1078,13 +1198,13 @@ function isPlaying() {
   const k = VZA.kind;
   if (k === 'file') return !curEl().paused;
   if (k === 'demo') return VZA.running;
-  return k === 'mic';
+  return k === 'mic' || k === 'system';
 }
 function playPause() {
   const k = VZA.kind;
   if (k === 'file') { const el = curEl(); if (el.paused) { VZA.resume(); el.play().catch(() => {}); } else el.pause(); }
   else if (k === 'demo') { if (VZA.running) VZA.suspend(); else VZA.resume(); }
-  else if (k === 'mic') stopAll();
+  else if (k === 'mic' || k === 'system') stopAll();
   else if (PL.list.length) playIdx(Math.max(0, PL.idx));
   else startDemo();
   setTimeout(updateStatus, 60);
@@ -1127,7 +1247,7 @@ function updateLCD() {
   if (!seeking) { seek.value = dur ? Math.round(time / dur * 1000) : 0; setFill(seek); }
   seek.disabled = !dur;
   const vidPlaying = k === 'file' && curEl() === vidEl;
-  const aSrc = k === 'file' ? (vidPlaying ? 'VIDEO' : 'MUSIC') : k === 'mic' ? 'MIC' : k === 'demo' ? 'DEMO' : '';
+  const aSrc = k === 'file' ? (vidPlaying ? 'VIDEO' : 'MUSIC') : k === 'mic' ? 'MIC' : k === 'system' ? 'PHONE' : k === 'demo' ? 'DEMO' : '';
   const vSrc = VS ? (VS.kind === 'art' ? 'ART' : VS.kind === 'cam' ? 'CAM' : vidPlaying ? '' : 'VIDEO') : '';
   $('tSrc').textContent = [aSrc, vSrc].filter(Boolean).join('+') || 'GHOST';
   $('tBpm').textContent = A.bpm ? Math.round(A.bpm) + ' BPM' : '--- BPM';
@@ -1140,7 +1260,7 @@ function updateLCD() {
 }
 function updateStatus() {
   const k = VZA.kind;
-  const on = { mic: k === 'mic', cam: !!VS && VS.kind === 'cam', file: k === 'file', art: !!VS && VS.kind === 'art', demo: k === 'demo' };
+  const on = { mic: k === 'mic', sys: k === 'system', cam: !!VS && VS.kind === 'cam', file: k === 'file', art: !!VS && VS.kind === 'art', demo: k === 'demo' };
   document.querySelectorAll('.src').forEach(b => { b.classList.toggle('on', !!on[b.dataset.src]); b.setAttribute('aria-pressed', on[b.dataset.src] ? 'true' : 'false'); });
   $('bShuf').setAttribute('aria-pressed', S.shuffle ? 'true' : 'false');
   $('bRep').setAttribute('aria-pressed', S.repeat !== 'off' ? 'true' : 'false');
@@ -1155,7 +1275,30 @@ function updateStatus() {
    ===================================================================== */
 let downloads = null;
 try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {}); } catch (e) { /* not in Claude */ }
+const blobB64 = b => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).slice(String(r.result).indexOf(',') + 1));
+  r.onerror = () => no(r.error);
+  r.readAsDataURL(b);
+});
+async function saveAndroid(name, blob) {
+  const id = ANDROID.beginSave(name, blob.type || 'application/octet-stream');
+  if (!id) throw new Error('no space');
+  try {
+    const CH = 512 * 1024;
+    for (let o = 0; o < blob.size; o += CH) {
+      if (!ANDROID.writeChunk(id, await blobB64(blob.slice(o, o + CH)))) throw new Error('write failed');
+    }
+    const where = ANDROID.finishSave(id);
+    if (!where) throw new Error('finish failed');
+    return where;
+  } catch (e) { try { ANDROID.abortSave(id); } catch (e2) { /* gone */ } throw e; }
+}
 async function saveBlob(name, blob) {
+  if (ANDROID && ANDROID.beginSave) {
+    try { toast('Saved to ' + await saveAndroid(name, blob), 3500); } catch (e) { toast('Could not save ' + name + '. Is the phone storage full?', 5000); }
+    return;
+  }
   if (downloads) {
     try { await downloads.save({ filename: name, data: blob }); toast('Saved ' + name); return; }
     catch (e) { if (e && e.code === 'declined') { toast('Save cancelled'); return; } }
@@ -1265,6 +1408,7 @@ const CUSTOM = {
   inputs: () => {
     const k = VZA.kind, vk = VS && VS.kind;
     return `<div class="btnrow">
+      ${HAS_SYS ? `<button class="btn${k === 'system' ? ' hot' : ''}" data-in="sys">${k === 'system' ? 'Stop phone audio' : 'Phone audio'}</button>` : ''}
       <button class="btn${k === 'mic' ? ' hot' : ''}" data-in="mic">${k === 'mic' ? 'Stop mic' : 'Start mic'}</button>
       <button class="btn${vk === 'cam' ? ' hot' : ''}" data-in="cam">${vk === 'cam' ? 'Stop camera' : 'Start camera'}</button>
       ${vk === 'cam' ? '<button class="btn" data-in="flip">Switch camera</button>' : ''}
@@ -1272,7 +1416,7 @@ const CUSTOM = {
       <button class="btn${vk === 'art' ? ' hot' : ''}" data-in="art">Load a picture</button>
       ${vk === 'art' ? '<button class="btn" data-in="noart">Remove picture</button>' : ''}
       <button class="btn${k === 'demo' ? ' hot' : ''}" data-in="demo">${k === 'demo' ? 'Stop demo' : 'Demo track'}</button>
-    </div>${CAN.cam && CAN.mic ? '' : `<p class="exp">${BLOCKED_MSG}</p>`}`;
+    </div>${HAS_SYS ? '<p class="exp">Phone audio listens to music from any other app on this phone, such as a music player or a video app. Android asks once each time you start it, and shows a notification with a Stop button while it listens. Only the sound is used.</p>' : ''}${CAN.cam && CAN.mic ? '' : `<p class="exp">${BLOCKED_MSG}</p>`}`;
   },
   presets: () => `<div class="grid">${PRESETS.map((p, i) => `<button class="chip${S.preset === i && $('tPreset').textContent === p.n ? ' on' : ''}" data-preset="${i}">${p.n}</button>`).join('')}</div>
     ${userPresets.length ? section('Your presets') + `<div class="ulist">${userPresets.map((p, i) => `<div class="urow"><button class="chip" data-upreset="${i}">${esc(p.n)}</button><button class="ib" data-delp="${i}" aria-label="Delete ${esc(p.n)}" title="Delete">✕</button></div>`).join('')}</div>` : ''}`,
@@ -1280,7 +1424,9 @@ const CUSTOM = {
     <div class="ctl"><span class="nm">Save the current look</span><span></span><div class="saverow"><input type="text" id="pName" maxlength="40" placeholder="My trip" aria-label="Preset name"><button class="btn" data-act="psave">Save</button></div></div>
     <div class="btnrow"><button class="btn" data-act="pcopy">Copy look code</button></div>
     <div class="ctl"><span class="nm">Load a look code</span><span></span><div style="grid-column:1/-1;margin-top:6px"><textarea id="pCode" placeholder="Paste a code that starts with VZX1:" aria-label="Look code"></textarea><button class="btn" data-act="pload" style="margin-top:6px">Load code</button></div></div>`,
-  about: () => `${section('About')}<p class="exp">VizMaxx runs entirely in your browser. Nothing you play, film or load leaves your device. Mic and camera need the page in its own browser tab; music, video, pictures and the demo work everywhere. Settings and your presets are remembered on this device.</p>`
+  about: () => `${section('About')}<p class="exp">${ANDROID
+    ? 'VizMaxx runs entirely on this phone. Nothing you play, film or load leaves it. Snapshots go to Pictures/VizMaxx and recordings to Movies/VizMaxx. Settings and your presets are remembered on this device.'
+    : 'VizMaxx runs entirely in your browser. Nothing you play, film or load leaves your device. Mic and camera need the page in its own browser tab; music, video, pictures and the demo work everywhere. Settings and your presets are remembered on this device.'}</p>`
 };
 const fmtDb = v => (v > 0 ? '+' : '') + (+v).toFixed(1);
 
@@ -1394,7 +1540,8 @@ pane.addEventListener('click', e => {
   else if (d.delp !== undefined) { const [p] = userPresets.splice(+d.delp, 1); store.set('presets', userPresets); refreshPane(); if (p) toast('Deleted ' + p.n); }
   else if (d.in) {
     const k = VZA.kind, vk = VS && VS.kind;
-    if (d.in === 'mic') k === 'mic' ? stopAll() : startMic();
+    if (d.in === 'sys') k === 'system' ? stopAll() : startSys();
+    else if (d.in === 'mic') k === 'mic' ? stopAll() : startMic();
     else if (d.in === 'cam') vk === 'cam' ? stopCam() : startCam();
     else if (d.in === 'flip') flipCam();
     else if (d.in === 'file') $('fileIn').click();
@@ -1484,6 +1631,7 @@ function togglePlaylist(force) {
 }
 function hideWelcome() { $('welcome').hidden = true; }
 function toggleFull() {
+  if (ANDROID) { toggleHide(); return; } // the app is already full screen
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Fullscreen is blocked here. Press H to hide the controls instead.'));
   else toast('Fullscreen is not available here. Press H to hide the controls instead.');
@@ -1494,7 +1642,8 @@ function toggleHide() {
 }
 function source(s) {
   hideWelcome();
-  if (s === 'mic') VZA.kind === 'mic' ? stopAll() : startMic();
+  if (s === 'sys') VZA.kind === 'system' ? stopAll() : startSys();
+  else if (s === 'mic') VZA.kind === 'mic' ? stopAll() : startMic();
   else if (s === 'cam') VS && VS.kind === 'cam' ? stopCam() : startCam();
   else if (s === 'file') $('fileIn').click();
   else if (s === 'art') VS && VS.kind === 'art' ? (setVisual(null), updateStatus()) : $('imgIn').click();
@@ -1558,12 +1707,12 @@ document.querySelectorAll('[data-drag]').forEach(bar => {
 });
 
 // drag the visuals' centre, scroll to zoom, double-click for fullscreen
-let dragging = false, lastTap = 0;
+let dragging = false, lastTap = 0, tapToggled = 0;
 glc.addEventListener('pointerdown', e => {
   dragging = true;
   glc.setPointerCapture(e.pointerId);
   const now = performance.now();
-  if (e.pointerType === 'touch' && now - lastTap < 300 && document.body.classList.contains('hide')) toggleHide();
+  if (e.pointerType === 'touch' && now - lastTap < 300 && document.body.classList.contains('hide')) { toggleHide(); tapToggled = now; }
   lastTap = now;
 });
 glc.addEventListener('pointermove', e => {
@@ -1571,7 +1720,10 @@ glc.addEventListener('pointermove', e => {
   centerT = [(e.clientX - innerWidth / 2) / innerHeight, (innerHeight / 2 - e.clientY) / innerHeight];
 });
 glc.addEventListener('pointerup', () => { dragging = false; });
-glc.addEventListener('dblclick', () => { if (document.body.classList.contains('hide')) toggleHide(); else toggleFull(); });
+glc.addEventListener('dblclick', () => {
+  if (performance.now() - tapToggled < 600) return;
+  if (document.body.classList.contains('hide')) toggleHide(); else toggleFull();
+});
 glc.addEventListener('wheel', e => {
   e.preventDefault();
   S.zoom = clamp(S.zoom * Math.exp(-e.deltaY * 0.001), 0.2, 4);
@@ -1658,8 +1810,25 @@ addEventListener('resize', () => { sizeMini(); drawCurve(); });
 /* =====================================================================
    Boot
    ===================================================================== */
+// Android's back button: close what is open first, then leave the app
+window.vzBack = () => {
+  if (!$('help').hidden) { $('help').hidden = true; return true; }
+  if (!$('welcome').hidden) return false;
+  if (!$('drawer').classList.contains('closed')) { toggleDrawer(false); return true; }
+  if (!$('plist').hidden) { togglePlaylist(false); return true; }
+  if (document.body.classList.contains('hide')) { toggleHide(); return true; }
+  return false;
+};
 function boot(data) {
   if (data && data.S) merge(S, data.S);
+  if (ANDROID) {
+    document.body.classList.add('android');
+    $('bFull').hidden = true;
+  }
+  if (HAS_SYS) {
+    document.querySelectorAll('[data-src="sys"], [data-go="sys"]').forEach(b => { b.hidden = false; });
+    try { if (ANDROID.systemAudioMode() !== 'off') window.vzSys('on', ANDROID.systemAudioMode()); } catch (e) { /* older app */ }
+  }
   const look = PRESETS[S.preset] || PRESETS[0];
   $('tPreset').textContent = data && data.presetName ? String(data.presetName).slice(0, 60) : look.n;
   if (data && data.welcomed) hideWelcome();

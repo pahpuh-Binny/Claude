@@ -77,6 +77,17 @@ window.VZA = (() => {
     cur = { kind: 'demo', started: performance.now(), stop: d.stop };
   }
 
+  /** A source that lives outside Web Audio, such as the Android app's phone audio. */
+  function useExternal(kind, stopFn) {
+    stop();
+    cur = { kind, started: performance.now(), stop: stopFn || (() => {}) };
+  }
+  /** Forget the current source without stopping it (it already ended on its own). */
+  function release() {
+    cur = null;
+    if (monitor) monitor.gain.value = volume;
+  }
+
   /* ---------- Demo track: an original 124 BPM synth groove, built note by note ---------- */
   function makeDemo() {
     const out = ctx.createGain();
@@ -186,7 +197,7 @@ window.VZA = (() => {
   }
 
   return {
-    EQF, ensure, resume, stop, useElement, useMic, useDemo, response,
+    EQF, ensure, resume, stop, useElement, useMic, useDemo, useExternal, release, response,
     get ctx() { return ctx; },
     get analyser() { return analyser; },
     get kind() { return cur ? cur.kind : null; },

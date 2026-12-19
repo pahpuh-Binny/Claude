@@ -9,6 +9,23 @@ Everything runs locally in the browser: no installs and no uploads. Nothing you 
 - **On a computer:** open `index.html` in Chrome, Edge, Firefox or Safari. For the mic and camera, the browser asks for permission the first time.
 - **Served:** run `python3 -m http.server` inside this folder, then visit `http://localhost:8000`. On a phone, the page has to be served over `https` for the mic and camera to work.
 - **Inside Claude:** the published artifact runs everything except the live mic and camera, which Claude's frame blocks. Music, video, pictures and the demo all work there.
+- **On Android:** install the APK (see below). It adds a **Phone audio** source that visualizes music playing in any other app.
+
+## Android app
+
+`android/` wraps the same web files in a small full-screen app (Android 8.0 or newer). The GitHub Actions workflow `VizMaxx APK` builds a signed `app-release.apk` on every push that touches VizMaxx; download it from the run's **Artifacts**. To build it yourself, install the Android SDK and run `./gradlew assembleRelease` in `android/`.
+
+To install, open the APK on the phone and allow your browser or file manager to install unknown apps when Android asks. Later builds install over earlier ones and keep your settings and presets, because every build is signed with the same sideload key (`android/keystore/`).
+
+What the app adds:
+
+- **Phone audio.** Visualize music from music players, video apps, games, or anything else playing on the phone. On Android 10 and newer this uses Android's playback capture: Android asks you to allow screen recording or sharing each time you start it (VizMaxx uses only the sound) and shows a notification with a **Stop** button while it listens. Apps can opt out of being captured; for those, VizMaxx falls back to the phone's overall output when the phone allows that, and otherwise the mic still works. On Android 8 and 9, only the overall-output method exists, and some phones block it.
+- The camera and mic work as in a browser, after Android's permission prompts.
+- Snapshots save to **Pictures/VizMaxx** and recordings to **Movies/VizMaxx**.
+- Always full screen, and the screen stays on. The back button closes open panels first. Double-tap the visuals to hide or show the controls.
+- Works offline: the fonts are bundled in `fonts/` (SIL Open Font License, see `fonts/OFL.txt`).
+
+Recordings made while using Phone audio have video only: the captured sound drives the visuals and is not saved.
 
 ## What's in it
 
@@ -52,5 +69,7 @@ Drag on the visuals to move their centre; scroll to zoom.
 - `js/shaders.js`: the WebGL2 scene and post-processing shaders
 - `js/audio.js`: audio graph (sources, EQ, analyser, recorder) and the synthesised demo track
 - `js/app.js`: analysis, beat detection, colour engine, renderer, visualizer overlay, presets and UI
+- `fonts/`: Chakra Petch and VT323, bundled for offline use
+- `android/`: the Android app (WebView wrapper, phone-audio capture service, sideload signing key)
 
 Plain scripts with no build step, so the app also works when opened straight from disk.

@@ -6,9 +6,7 @@
 <title>VizMaxx</title>
 <meta name="claude:search" content="VizMaxx is a full-screen psychedelic music and art visualizer that reacts to a microphone, a camera, your own music, video or picture files, or a built-in synth demo track. Pick from tunnels, kaleidoscopes, fractals, liquid plasma and more, then tune colours, a colour equalizer, a 10-band audio equalizer, feedback trails, glow and retro effects, and save presets. It looks like a skinnable retro media player deck with a playlist floating over the visuals, in the spirit of classic desktop music player visualizations.">
 <meta name="theme-color" content="#07080b">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=VT323&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-skin="chrome">
@@ -39,6 +37,7 @@
   <symbol id="i-shot" viewBox="0 0 24 24"><path fill="none" stroke-width="2" stroke-linecap="round" d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><circle cx="12" cy="12" r="3.5"/></symbol>
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="18" rx="2"/><path d="M7 18h2M16.5 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-flip" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></symbol>
 </svg>
@@ -80,6 +79,7 @@
       <label class="vol" title="Volume"><span class="sr">Volume</span><input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
     </div>
     <div class="row srcs">
+      <button class="src" data-src="sys" title="Phone audio: music from any app" hidden><svg class="ic"><use href="#i-phone"/></svg>Phone</button>
       <button class="src" data-src="mic" title="Microphone (M)"><svg class="ic"><use href="#i-mic"/></svg>Mic</button>
       <button class="src" data-src="cam" title="Camera (C)"><svg class="ic"><use href="#i-cam"/></svg>Cam</button>
       <button class="src" data-src="file" title="Open music or video (O)"><svg class="ic"><use href="#i-music"/></svg>Files</button>
@@ -129,6 +129,7 @@
     <h1>Viz<span>Maxx</span></h1>
     <p>What should drive the trip?</p>
     <div class="go">
+      <button data-go="sys" class="wide" hidden><svg class="ic"><use href="#i-phone"/></svg><b>Phone audio</b><small>Visualize music playing in any app on this phone</small></button>
       <button data-go="mic"><svg class="ic"><use href="#i-mic"/></svg><b>Microphone</b><small>React to any sound in the room</small></button>
       <button data-go="cam"><svg class="ic"><use href="#i-cam"/></svg><b>Camera</b><small>Colours and motion from what it sees</small></button>
       <button data-go="file"><svg class="ic"><use href="#i-music"/></svg><b>Music or video</b><small>Play your own files</small></button>

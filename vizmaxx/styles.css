@@ -203,6 +203,7 @@ input[type=color]::-moz-color-swatch { border: none; border-radius: 5px; }
 .go b { font-size: 17px; }
 .go small { font-size: 13px; color: var(--dim); }
 .go button.blocked { opacity: .6; }
+.go button.wide { grid-column: 1 / -1; }
 .note { font-size: 14px; color: var(--dim); margin: 12px 0 0; }
 .note:empty { display: none; }
 .link { all: unset; cursor: pointer; margin-top: 12px; padding: 8px 12px; color: var(--dim); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
