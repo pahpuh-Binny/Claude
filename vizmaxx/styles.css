@@ -238,3 +238,4 @@ input[type=range]:disabled { opacity: .35; cursor: default; }
 .ulist { display: grid; gap: 6px; padding: 10px 0 4px; }
 .urow { display: flex; gap: 6px; align-items: center; }
 .urow .chip { flex: 1; }
+claude-share { --claude-color: var(--ink); --claude-background: rgba(255,255,255,.08); --claude-radius: 8px; --claude-height: 32px; --claude-font-family: var(--font); margin-right: 2px; }
