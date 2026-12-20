@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Beam</string>
+    <string name="share_title">Share your call code</string>
+
+    <string name="channel_calls">Incoming calls</string>
+    <string name="channel_missed">Missed calls</string>
+    <string name="channel_status">Beam status</string>
+
+    <string name="incoming_call">Incoming video call</string>
+    <string name="answer">Answer</string>
+    <string name="decline">Decline</string>
+    <string name="missed_call">Missed call</string>
+
+    <string name="status_title">Beam is on</string>
+    <string name="status_text">Friends can call you. Tap to open Beam.</string>
+    <string name="go_offline">Go offline</string>
+
+    <string name="in_call_title">On a video call</string>
+    <string name="in_call_with">On a video call with %1$s</string>
+    <string name="in_call_text">Tap to return to the call</string>
+    <string name="hang_up">Hang up</string>
+</resources>
