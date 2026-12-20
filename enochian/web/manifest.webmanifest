@@ -1,0 +1,12 @@
+{
+  "name": "Enochian: Learn the Angelic Language",
+  "short_name": "Enochian",
+  "description": "Learn the Enochian alphabet, words and Calls of John Dee and Edward Kelley.",
+  "start_url": "./#learn",
+  "display": "standalone",
+  "background_color": "#f4eee2",
+  "theme_color": "#1f1b3a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

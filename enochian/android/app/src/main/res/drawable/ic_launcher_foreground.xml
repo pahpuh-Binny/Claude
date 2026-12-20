@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gold seven-pointed star in a ring, after the heptagram on John Dee's
+     Sigillum Dei, centred in the 108dp adaptive icon canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="@color/icon_gold"
+        android:strokeWidth="2.6"
+        android:pathData="M54,23.5 A31.5,31.5 0 1,1 53.99,23.5 Z" />
+    <path
+        android:strokeColor="@color/icon_gold"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:pathData="M54.00,28.00 L65.71,79.33 L32.89,38.17 L80.32,61.01 L27.68,61.01 L75.11,38.17 L42.29,79.33 Z" />
+    <path
+        android:fillColor="@color/icon_gold"
+        android:pathData="M54,48.5 A6.5,6.5 0 1,1 53.99,48.5 Z" />
+</vector>
