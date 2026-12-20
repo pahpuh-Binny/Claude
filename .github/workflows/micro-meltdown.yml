@@ -1,4 +1,4 @@
-name: Micro Meltdown GBA ROM
+name: Micro Meltdown
 
 on:
   push:
@@ -20,7 +20,13 @@ jobs:
         working-directory: micro-meltdown
         run: make clean && make
 
+      - name: Build the browser version
+        working-directory: micro-meltdown
+        run: make web
+
       - uses: actions/upload-artifact@v4
         with:
           name: micro-meltdown
-          path: micro-meltdown/micro-meltdown.gba
+          path: |
+            micro-meltdown/micro-meltdown.gba
+            micro-meltdown/web/

@@ -681,6 +681,172 @@ static void draw_result(void) {
     } else if (st > 60 && ((st >> 4) & 1)) text_c(120, 146, "PRESS A", C_WHITE, C_BLACK, 1);
 }
 
+// ------------------------------------------------------------------ frame
+static u32 last_vbl;
+int main(void);
+
+// One pass of game logic and drawing into the back buffer.
+static void frame_logic(void) {
+    // advance by however many frames really passed, so heavy scenes never slow the game down
+    u32 now = g_vblanks;
+    frames = (int)(now - last_vbl);
+    last_vbl = now;
+    if (frames < 1) frames = 1;
+    if (frames > 4) frames = 4;
+    REG_IME = 0;
+    f_hit = g_keyhits;
+    g_keyhits = 0;
+    REG_IME = 1;
+    f_held = (~REG_KEYINPUT) & KEY_ANY;
+    f_hit |= 0;
+    g_frame += frames;
+    st += frames;
+    prof_start();
+
+    switch (scene) {
+    case SC_TITLE:
+        music();
+        gfx_clear(C_BLACK);
+        draw_title();
+        if (f_hit & (KEY_START | KEY_A)) {
+            rnd_seed(g_frame * 2654435761u + REG_VCOUNT);
+            sfx(SFX_SELECT);
+            go(SC_MENU);
+            snd_play(&SONG_MENU);
+        }
+        break;
+    case SC_MENU:
+        music();
+        if (menu_static > 0) menu_static -= frames;
+        if (f_hit & (KEY_RIGHT | KEY_R)) { menu_ch = (menu_ch + 1) % CH_COUNT; menu_static = 8; sfx(SFX_SCRATCH); }
+        if (f_hit & (KEY_LEFT | KEY_L)) { menu_ch = (menu_ch + CH_COUNT - 1) % CH_COUNT; menu_static = 8; sfx(SFX_SCRATCH); }
+        if (f_hit & KEY_B) { go(SC_TITLE); snd_play(&SONG_TITLE); sfx(SFX_BACK); }
+        else if (f_hit & (KEY_A | KEY_START)) {
+            if (ch_locked(menu_ch)) sfx(SFX_BUZZ);
+            else if (menu_ch == CH_PRACTICE) { sfx(SFX_SELECT); go(SC_PRACTICE); }
+            else { sfx(SFX_SELECT); intro_ch = menu_ch; go(SC_INTRO); }
+        }
+        draw_menu();
+        break;
+    case SC_INTRO: {
+        music();
+        const char *s = INTRO[intro_ch];
+        int len = 0;
+        while (s[len]) len++;
+        if ((st & 4) && st < len && (g_frame & 3) < (u32)frames) sfx(SFX_BLIP);
+        if (f_hit & KEY_B) { go(SC_MENU); sfx(SFX_BACK); break; }
+        if (f_hit & (KEY_A | KEY_START)) {
+            if (st < len) st = len;
+            else {
+                sfx(SFX_SELECT);
+                if (intro_ch == CH_MELTDOWN) run_start(RUN_MELTDOWN, 5);
+                else run_start(RUN_STORY, intro_ch);
+                break;
+            }
+        }
+        draw_intro();
+        break;
+    }
+    case SC_PRACTICE:
+        music();
+        if (f_hit & KEY_UP) { prac_sel = (prac_sel + GAME_COUNT - 1) % GAME_COUNT; sfx(SFX_BLIP); }
+        if (f_hit & KEY_DOWN) { prac_sel = (prac_sel + 1) % GAME_COUNT; sfx(SFX_BLIP); }
+        if (f_hit & (KEY_LEFT | KEY_L)) { prac_lvl = (prac_lvl + 2) % 3; sfx(SFX_BLIP); }
+        if (f_hit & (KEY_RIGHT | KEY_R)) { prac_lvl = (prac_lvl + 1) % 3; sfx(SFX_BLIP); }
+        if (prac_sel < prac_top) prac_top = prac_sel;
+        if (prac_sel >= prac_top + 12) prac_top = prac_sel - 11;
+        if (f_hit & KEY_B) { go(SC_MENU); sfx(SFX_BACK); break; }
+        if (f_hit & (KEY_A | KEY_START)) {
+            if ((g_save.seen >> prac_sel) & 1) { sfx(SFX_SELECT); run_start(RUN_PRACTICE, prac_sel); break; }
+            sfx(SFX_BUZZ);
+        }
+        draw_practice();
+        break;
+    case SC_RUN: {
+        if (f_hit & KEY_START) { paused = !paused; sfx(SFX_BLIP); if (paused) { REG_SND2CNT = 0; REG_SND3CNT = 0; } }
+        if (paused) {
+            if (f_hit & KEY_A) paused = 0;
+            if (f_hit & KEY_B) { paused = 0; snd_play(&SONG_MENU); go(SC_MENU); break; }
+            draw_run();
+            break;
+        }
+        int speed = is_boss_now() ? 256 : SPEEDS[R.speed];
+        if (R.phase == PH_ANNOUNCE && R.ann == ANN_BOSS) speed = 256;
+        spd_acc += speed * frames;
+        int first = 1;
+        while (spd_acc >= 256 && scene == SC_RUN) {
+            spd_acc -= 256;
+            k_held = f_held;
+            k_hit = first ? f_hit : 0;
+            first = 0;
+            run_step();
+        }
+        if (scene == SC_RUN) draw_run();
+        else draw_result();
+        break;
+    }
+    case SC_RESULT:
+        music();
+        if (st > 50 && (f_hit & (KEY_A | KEY_START))) {
+            sfx(SFX_SELECT);
+            snd_play(&SONG_MENU);
+            if (R.unlocked_now) menu_ch = R.unlocked_now;
+            go(R.kind == RUN_PRACTICE ? SC_PRACTICE : SC_MENU);
+            break;
+        }
+        draw_result();
+        break;
+    }
+    g_prof[0] = prof_read();
+    // Frame pacing: a scene that overruns a frame is held at a steady 30 fps (instead of
+    // stuttering between 60 and 30) until it has stayed comfortably cheap for a while.
+    if (g_prof[0] > 262000) { pace = 2; pace_hold = 40; }
+    else if (pace == 2 && g_prof[0] < 215000 && --pace_hold <= 0) pace = 1;
+#ifdef DEBUG_LAG
+    {
+        u32 d = (u32)frames;
+        if (d > dbg_lag) dbg_lag = d;
+        if (++dbg_last >= 30) { dbg_show = dbg_lag; dbg_lag = 0; dbg_last = 0; }
+        char b[4] = {(char)('0' + (dbg_show > 9 ? 9 : dbg_show)), 0};
+        fill_rect(232, 0, 8, 9, dbg_show > 1 ? C_RED : C_DGREEN);
+        text(233, 1, b, C_WHITE, 1);
+    }
+#endif
+    pal_cycle_rainbow();
+}
+
+// Runs once the frame's vblank(s) have passed: show the new picture, advance the music.
+static void frame_end(void) {
+    gfx_flip();
+    for (int i = 0; i < frames; i++) snd_frame();
+}
+
+#ifdef WEB
+u8 g_io[0x400] __attribute__((aligned(4)));
+u16 g_vram[0xA000];
+u16 g_pal[256];
+u8 g_sram[0x8000];
+__attribute__((export_name("web_io"))) u8 *web_io(void) { return g_io; }
+__attribute__((export_name("web_vram"))) u16 *web_vram(void) { return g_vram; }
+__attribute__((export_name("web_pal"))) u16 *web_pal(void) { return g_pal; }
+__attribute__((export_name("web_sram"))) u8 *web_sram(void) { return g_sram; }
+__attribute__((export_name("web_init"))) void web_init(void) { main(); }
+
+// Called by the page once per 1/60 s with the buttons held (KEY_* bits): does what the
+// vblank interrupt and the end of the main loop do on the console.
+__attribute__((export_name("web_vblank"))) void web_vblank(u32 keys) {
+    keys &= KEY_ANY;
+    REG_KEYINPUT = (u16)(~keys & KEY_ANY);
+    g_vblanks++;
+    g_keyhits |= keys & ~g_keycur;
+    g_keycur = keys;
+    if ((int)(g_vblanks - last_vbl) >= pace) {
+        frame_end();
+        frame_logic();
+    }
+}
+#endif
+
 // ------------------------------------------------------------------ main
 int main(void) {
     REG_WAITCNT = 0x4317;
@@ -721,136 +887,15 @@ int main(void) {
     }
 #endif
 
-    u32 last_vbl = g_vblanks;
+    last_vbl = g_vblanks;
+#ifdef WEB
+    frame_logic();   // the page calls web_vblank() 60 times a second from here on
+    return 0;
+#else
     for (;;) {
-        // advance by however many frames really passed, so heavy scenes never slow the game down
-        u32 now = g_vblanks;
-        frames = (int)(now - last_vbl);
-        last_vbl = now;
-        if (frames < 1) frames = 1;
-        if (frames > 4) frames = 4;
-        REG_IME = 0;
-        f_hit = g_keyhits;
-        g_keyhits = 0;
-        REG_IME = 1;
-        f_held = (~REG_KEYINPUT) & KEY_ANY;
-        f_hit |= 0;
-        g_frame += frames;
-        st += frames;
-        prof_start();
-
-        switch (scene) {
-        case SC_TITLE:
-            music();
-            gfx_clear(C_BLACK);
-            draw_title();
-            if (f_hit & (KEY_START | KEY_A)) {
-                rnd_seed(g_frame * 2654435761u + REG_VCOUNT);
-                sfx(SFX_SELECT);
-                go(SC_MENU);
-                snd_play(&SONG_MENU);
-            }
-            break;
-        case SC_MENU:
-            music();
-            if (menu_static > 0) menu_static -= frames;
-            if (f_hit & (KEY_RIGHT | KEY_R)) { menu_ch = (menu_ch + 1) % CH_COUNT; menu_static = 8; sfx(SFX_SCRATCH); }
-            if (f_hit & (KEY_LEFT | KEY_L)) { menu_ch = (menu_ch + CH_COUNT - 1) % CH_COUNT; menu_static = 8; sfx(SFX_SCRATCH); }
-            if (f_hit & KEY_B) { go(SC_TITLE); snd_play(&SONG_TITLE); sfx(SFX_BACK); }
-            else if (f_hit & (KEY_A | KEY_START)) {
-                if (ch_locked(menu_ch)) sfx(SFX_BUZZ);
-                else if (menu_ch == CH_PRACTICE) { sfx(SFX_SELECT); go(SC_PRACTICE); }
-                else { sfx(SFX_SELECT); intro_ch = menu_ch; go(SC_INTRO); }
-            }
-            draw_menu();
-            break;
-        case SC_INTRO: {
-            music();
-            const char *s = INTRO[intro_ch];
-            int len = 0;
-            while (s[len]) len++;
-            if ((st & 4) && st < len && (g_frame & 3) < (u32)frames) sfx(SFX_BLIP);
-            if (f_hit & KEY_B) { go(SC_MENU); sfx(SFX_BACK); break; }
-            if (f_hit & (KEY_A | KEY_START)) {
-                if (st < len) st = len;
-                else {
-                    sfx(SFX_SELECT);
-                    if (intro_ch == CH_MELTDOWN) run_start(RUN_MELTDOWN, 5);
-                    else run_start(RUN_STORY, intro_ch);
-                    break;
-                }
-            }
-            draw_intro();
-            break;
-        }
-        case SC_PRACTICE:
-            music();
-            if (f_hit & KEY_UP) { prac_sel = (prac_sel + GAME_COUNT - 1) % GAME_COUNT; sfx(SFX_BLIP); }
-            if (f_hit & KEY_DOWN) { prac_sel = (prac_sel + 1) % GAME_COUNT; sfx(SFX_BLIP); }
-            if (f_hit & (KEY_LEFT | KEY_L)) { prac_lvl = (prac_lvl + 2) % 3; sfx(SFX_BLIP); }
-            if (f_hit & (KEY_RIGHT | KEY_R)) { prac_lvl = (prac_lvl + 1) % 3; sfx(SFX_BLIP); }
-            if (prac_sel < prac_top) prac_top = prac_sel;
-            if (prac_sel >= prac_top + 12) prac_top = prac_sel - 11;
-            if (f_hit & KEY_B) { go(SC_MENU); sfx(SFX_BACK); break; }
-            if (f_hit & (KEY_A | KEY_START)) {
-                if ((g_save.seen >> prac_sel) & 1) { sfx(SFX_SELECT); run_start(RUN_PRACTICE, prac_sel); break; }
-                sfx(SFX_BUZZ);
-            }
-            draw_practice();
-            break;
-        case SC_RUN: {
-            if (f_hit & KEY_START) { paused = !paused; sfx(SFX_BLIP); if (paused) { REG_SND2CNT = 0; REG_SND3CNT = 0; } }
-            if (paused) {
-                if (f_hit & KEY_A) paused = 0;
-                if (f_hit & KEY_B) { paused = 0; snd_play(&SONG_MENU); go(SC_MENU); break; }
-                draw_run();
-                break;
-            }
-            int speed = is_boss_now() ? 256 : SPEEDS[R.speed];
-            if (R.phase == PH_ANNOUNCE && R.ann == ANN_BOSS) speed = 256;
-            spd_acc += speed * frames;
-            int first = 1;
-            while (spd_acc >= 256 && scene == SC_RUN) {
-                spd_acc -= 256;
-                k_held = f_held;
-                k_hit = first ? f_hit : 0;
-                first = 0;
-                run_step();
-            }
-            if (scene == SC_RUN) draw_run();
-            else draw_result();
-            break;
-        }
-        case SC_RESULT:
-            music();
-            if (st > 50 && (f_hit & (KEY_A | KEY_START))) {
-                sfx(SFX_SELECT);
-                snd_play(&SONG_MENU);
-                if (R.unlocked_now) menu_ch = R.unlocked_now;
-                go(R.kind == RUN_PRACTICE ? SC_PRACTICE : SC_MENU);
-                break;
-            }
-            draw_result();
-            break;
-        }
-        g_prof[0] = prof_read();
-        // Frame pacing: a scene that overruns a frame is held at a steady 30 fps (instead of
-        // stuttering between 60 and 30) until it has stayed comfortably cheap for a while.
-        if (g_prof[0] > 262000) { pace = 2; pace_hold = 40; }
-        else if (pace == 2 && g_prof[0] < 215000 && --pace_hold <= 0) pace = 1;
-#ifdef DEBUG_LAG
-        {
-            u32 d = (u32)frames;
-            if (d > dbg_lag) dbg_lag = d;
-            if (++dbg_last >= 30) { dbg_show = dbg_lag; dbg_lag = 0; dbg_last = 0; }
-            char b[4] = {(char)('0' + (dbg_show > 9 ? 9 : dbg_show)), 0};
-            fill_rect(232, 0, 8, 9, dbg_show > 1 ? C_RED : C_DGREEN);
-            text(233, 1, b, C_WHITE, 1);
-        }
-#endif
-        pal_cycle_rainbow();
+        frame_logic();
         do vblank_wait(); while ((int)(g_vblanks - last_vbl) < pace);
-        gfx_flip();
-        for (int i = 0; i < frames; i++) snd_frame();
+        frame_end();
     }
+#endif
 }

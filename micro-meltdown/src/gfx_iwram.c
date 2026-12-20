@@ -4,6 +4,12 @@
 
 // Stores n8 blocks of 8 words with stmia (about 2.6 cycles/word into VRAM, vs 4+ for single stores).
 // Returns the advanced pointer. Only worth the call for long runs.
+#ifdef WEB
+static u32 *fill8(u32 *w, u32 cc, u32 n8) {
+    for (u32 n = n8 * 8; n; n--) *w++ = cc;
+    return w;
+}
+#else
 __attribute__((naked, noinline)) static u32 *fill8(u32 *w, u32 cc, u32 n8) {
     asm volatile(
         "push {r4-r8}\n\t"
@@ -12,6 +18,7 @@ __attribute__((naked, noinline)) static u32 *fill8(u32 *w, u32 cc, u32 n8) {
         "1:\n\tstmia r0!, {r1, r3-r8, r12}\n\tsubs r2, r2, #1\n\tbne 1b\n\t"
         "pop {r4-r8}\n\tbx lr");
 }
+#endif
 
 static inline void span(int x0, int x1, int y, u32 c) {
     u8 *row = (u8 *)g_back + y * 240;
@@ -348,26 +355,20 @@ void bg_pattern(int kind, int c1, int c2, int size, int ox, int oy) {
         } else o = ox;
         o &= ~1;
         const u8 *src = (o & 2) ? &tmpl[1][o - 2] : &tmpl[0][o];
-        REG_DMA3SAD = (u32)src;
-        REG_DMA3DAD = (u32)dst;
-        REG_DMA3CNT = 60 | 0x84000000;
+        dma3(src, dst, 60 | 0x84000000);
     }
 }
 
 // Static-background cache in EWRAM: draw a scene's unchanging part once, then copy it each frame.
-static u32 s_cache[240 * 160 / 4] __attribute__((section(".ewram"), aligned(4)));
+static u32 s_cache[240 * 160 / 4] EWRAM_BSS __attribute__((aligned(4)));
 static int s_cache_id = -1;
 int bg_cached(int id) {
     if (id != s_cache_id) return 0;
-    REG_DMA3SAD = (u32)s_cache;
-    REG_DMA3DAD = (u32)g_back;
-    REG_DMA3CNT = (240 * 160 / 4) | 0x84000000;
+    dma3(s_cache, g_back, (240 * 160 / 4) | 0x84000000);
     return 1;
 }
 void bg_store(int id) {
-    REG_DMA3SAD = (u32)g_back;
-    REG_DMA3DAD = (u32)s_cache;
-    REG_DMA3CNT = (240 * 160 / 4) | 0x84000000;
+    dma3(g_back, s_cache, (240 * 160 / 4) | 0x84000000);
     s_cache_id = id;
 }
 void bg_forget(void) { s_cache_id = -1; }

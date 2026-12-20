@@ -81,6 +81,11 @@ My Boy! on Android, and so on.
 empty, so run `gbafix micro-meltdown.gba` (from devkitPro's gba-tools) once before copying
 it to the cart. Use SRAM saving if your cart asks.
 
+**In a browser**: open [`web/index.html`](web/index.html) (straight from disk works too). It
+runs the same game in a purple saucer-shaped handheld with touch buttons. Keys: arrows to
+move, X or Space for A, Z for B, Enter for Start, Shift for Select, A and S for L and R.
+Gamepads also work. Best scores are saved in the browser.
+
 ## Building
 
 It builds with the stock Ubuntu/Debian ARM toolchain; devkitPro isn't needed.
@@ -89,6 +94,7 @@ It builds with the stock Ubuntu/Debian ARM toolchain; devkitPro isn't needed.
 sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi python3
 make            # -> micro-meltdown.gba
 make debug      # -> build/debug.gba: all channels unlocked, lag meter, hold SELECT to win
+make web        # -> web/game.js for web/index.html (needs clang and Node.js)
 ```
 
 ### How it's made
@@ -104,10 +110,17 @@ make debug      # -> build/debug.gba: all channels unlocked, lag meter, hold SEL
   noise). Songs are written in a small MML-style text format in
   [`tools/gen_assets.py`](tools/gen_assets.py), which also generates the palette, the
   5×7 pixel font and the lookup tables.
+- **Browser version**: `make web` compiles the same C sources with clang for WebAssembly,
+  with `-DWEB` swapping the hardware registers, VRAM, palette and SRAM for plain arrays
+  (see [`src/gba.h`](src/gba.h)). binaryen's `wasm2js` then turns that into ordinary
+  JavaScript. [`web/index.html`](web/index.html) calls the game once per 1/60 s, draws
+  the shown VRAM page through the palette, and runs a small model of the four sound
+  channels from the sound registers.
 - **Testing**: [`tools/harness.c`](tools/harness.c) runs the ROM headless on libmgba
   (`sudo apt install libmgba-dev libpng-dev`). It reads a script of key presses and waits,
   saves screenshots, measures audio, and peeks memory, which is how every game was checked
-  for winnability and frame cost.
+  for winnability and frame cost. Set `HARNESS_WAV=out.raw` to also record the sound
+  (16-bit mono, 32768 Hz).
 
 ```
 src/main.c        title, TV-channel menu, story/meltdown/practice runner, overlays, saving
@@ -117,4 +130,5 @@ src/gfx*.c        software renderer (gfx_iwram.c runs from IWRAM as ARM code)
 src/snd.c         music sequencer and sound effects
 src/crt0.s        ROM header, startup, interrupt handler
 tools/            asset generator, header fixer, test harness
+web/              browser version: index.html (page, controls, sound) + game.js (generated)
 ```

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MICRO MELTDOWN!</title>
+<meta name="claude:search" content="A playable browser version of MICRO MELTDOWN!, a frantic microgame collection written for the Game Boy Advance. You clear 25 five-second minigames hosted by a one-eyed purple alien and friends, using the keyboard, a gamepad or the buttons of an on-screen purple saucer handheld. Similar to WarioWare-style rapid-fire microgame party games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2a0e4c;--bg2:#321458;--ink:#fff4dc;--dim:#cbb8f0;--shell:#8044e8;--shell-hi:#a274ff;--shell-lo:#5520b0;--navy:#150a2c;--lime:#a6f03c;--pink:#ff58a6;--yel:#ffd23c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:repeating-conic-gradient(var(--bg) 0 25%,var(--bg2) 0 50%) 0 0/56px 56px;color:var(--ink);font:700 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;padding:14px 16px 28px}
+h1{font:400 clamp(32px,6vw,52px)/1.05 "Titan One",system-ui,sans-serif;margin:4px 0 2px;color:var(--yel);text-shadow:3px 3px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;text-align:center}
+.sub{margin:0 0 14px;color:var(--dim);text-align:center;max-width:60ch}
+.console{position:relative;width:min(100%,1000px);margin-top:66px;padding:26px 26px 22px;background:linear-gradient(160deg,var(--shell-hi),var(--shell) 30%,var(--shell-lo));border:4px solid #000;border-radius:60px 60px 90px 90px/60px 60px 120px 120px;box-shadow:inset 0 6px 0 rgba(255,255,255,.25),inset 0 -10px 0 rgba(0,0,0,.25),0 12px 0 #000;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3.2fr) minmax(0,1fr);grid-template-areas:"dpad screen ab" "sys screen eye";gap:14px 22px;align-items:center;justify-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.antenna{position:absolute;left:50%;top:-40px;width:6px;height:40px;margin-left:-3px;background:#000;transform-origin:50% 100%;animation:wob 2.4s ease-in-out infinite}
+.antenna::after{content:"";position:absolute;left:-11px;top:-20px;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e6ffb0,var(--lime) 45%,#5aa012);border:3px solid #000}
+@keyframes wob{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+.screen{grid-area:screen;width:100%;background:var(--navy);border:4px solid #000;border-radius:18px 18px 34px 18px;padding:12px 14px 10px;box-shadow:inset 0 0 0 3px #2c1a55;display:flex;flex-direction:column;align-items:center}
+.label{display:flex;justify-content:space-between;align-items:center;width:100%;font:400 13px/1 "Titan One",sans-serif;color:var(--dim);margin-bottom:8px;gap:8px}
+.led{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff3b3b;border:2px solid #000;margin-right:6px;vertical-align:-1px;box-shadow:0 0 8px #ff3b3b;animation:blink 1.6s steps(1) infinite}
+@keyframes blink{50%{opacity:.35}}
+.glass{position:relative;width:100%;display:flex;justify-content:center}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#000;border:3px solid #000;border-radius:4px;width:100%;aspect-ratio:3/2}
+.boot{position:absolute;inset:0;display:grid;place-items:center;font:400 18px "Titan One",sans-serif;color:var(--yel)}
+.hint{margin-top:8px;font-size:13px;color:var(--dim);text-align:center}
+.hint:empty{display:none}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+.dpad{grid-area:dpad;position:relative;width:138px;height:138px;border:0;background:none;padding:0}
+.dpad i{position:absolute;background:#1d1236;border:4px solid #000;border-radius:10px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.45)}
+.dpad .h{left:0;right:0;top:46px;height:46px}.dpad .v{top:0;bottom:0;left:46px;width:46px}
+.dpad .c{left:50px;top:50px;width:38px;height:38px;border:0;box-shadow:none;border-radius:0}
+.dpad b{position:absolute;width:0;height:0;border:9px solid transparent;opacity:.55}
+.dpad .u{left:60px;top:8px;border-bottom-color:var(--dim)}.dpad .d{left:60px;bottom:8px;border-top-color:var(--dim)}
+.dpad .l{top:60px;left:8px;border-right-color:var(--dim)}.dpad .r{top:60px;right:8px;border-left-color:var(--dim)}
+.dpad b.on{opacity:1;filter:drop-shadow(0 0 4px var(--yel))}.dpad .u.on{border-bottom-color:var(--yel)}.dpad .d.on{border-top-color:var(--yel)}.dpad .l.on{border-right-color:var(--yel)}.dpad .r.on{border-left-color:var(--yel)}
+.ab{grid-area:ab;position:relative;width:150px;height:120px}
+.ab button{position:absolute;width:66px;height:66px;border-radius:50%;border:4px solid #000;font:400 26px "Titan One",sans-serif;color:#000;box-shadow:inset 0 -7px 0 rgba(0,0,0,.3),0 5px 0 #000;transition:transform .05s}
+.ab .a{right:0;top:0;background:var(--pink)}.ab .b{left:0;bottom:0;background:var(--lime)}
+.ab button.on,.sys button.on,.sh.on{transform:translateY(4px);box-shadow:inset 0 -3px 0 rgba(0,0,0,.3),0 1px 0 #000}
+.sys{grid-area:sys;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.sys button{min-height:44px;padding:0 14px;border-radius:22px;border:3px solid #000;background:#1d1236;color:var(--ink);font:400 13px "Titan One",sans-serif;box-shadow:0 4px 0 #000}
+.eye{grid-area:eye;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ball{position:relative;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#e8e2f4 60%,#b8acd0);border:4px solid #000;box-shadow:0 5px 0 #000}
+.pupil{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#000;transition:transform .12s}
+.pupil::after{content:"";position:absolute;left:6px;top:5px;width:8px;height:8px;border-radius:50%;background:#fff}
+#snd{min-height:44px;padding:0 14px;border-radius:22px;border:3px solid #000;background:var(--yel);color:#000;font:400 13px "Titan One",sans-serif;box-shadow:0 4px 0 #000}
+#snd[aria-pressed=false]{background:#1d1236;color:var(--dim)}
+.sh{position:absolute;top:-30px;width:110px;height:48px;border:4px solid #000;background:#1d1236;color:var(--ink);font:400 16px/1 "Titan One",sans-serif;z-index:-1;padding:4px 0 0;display:flex;justify-content:center;align-items:flex-start}
+.sh.l{left:40px;border-radius:22px 12px 0 0}.sh.r{right:40px;border-radius:12px 22px 0 0}
+.sh.on{transform:translateY(5px)}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin:26px 0 0;padding:0;list-style:none;max-width:1000px}
+.keys li{display:flex;align-items:center;gap:6px;color:var(--dim)}
+kbd{font:800 13px Nunito,sans-serif;color:#000;background:var(--ink);border:2px solid #000;border-radius:6px;padding:1px 7px;box-shadow:0 3px 0 #000}
+.about{max-width:70ch;text-align:center;color:var(--dim);margin:18px 0 0;font-weight:700}
+.about b{color:var(--ink)}
+@media (max-width:760px){
+ body{padding-top:8px}
+ h1{font-size:30px}
+ .sub{font-size:14px;margin-bottom:0}
+ .console{margin-top:58px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"screen screen" "dpad ab" "sys eye";padding:18px 12px 18px;border-radius:36px 36px 64px 64px/36px 36px 80px 80px;gap:12px 8px}
+ .screen{padding:8px 8px 8px;border-radius:14px 14px 26px 14px}
+ .label{font-size:11px;margin-bottom:6px}
+ .sh{width:76px;left:28px}.sh.r{left:auto;right:28px}
+ .dpad{width:128px;height:128px}.dpad .h{top:42px;height:44px}.dpad .v{left:42px;width:44px}.dpad .c{left:46px;top:46px;width:36px;height:36px}
+ .dpad .u,.dpad .d{left:55px}.dpad .l,.dpad .r{top:55px}
+ .ab{width:140px;height:116px}
+ .eye{flex-direction:row;gap:10px}
+ .ball{width:46px;height:46px;border-width:3px;box-shadow:0 3px 0 #000}.pupil{width:20px;height:20px;margin:-10px 0 0 -10px}.pupil::after{left:4px;top:3px;width:6px;height:6px}
+ .sys{gap:8px}.sys button,#snd{padding:0 10px;font-size:12px}
+}
+@media (max-width:380px){body{padding-inline:10px}.sub,.ball{display:none}h1{font-size:clamp(22px,8vw,30px)}.console{padding-inline:8px}.sh{width:64px}.sys{flex-wrap:nowrap;gap:6px}.sys button,#snd{padding:0 9px;font-size:11px}}
+@media (max-height:520px) and (min-width:761px){h1,.sub{display:none}.console{margin-top:52px}}
+@media (prefers-reduced-motion:reduce){.antenna,.led{animation:none}.pupil{transition:none}}
+</style>
+</head>
+<body>
+<h1>MICRO MELTDOWN!</h1>
+<p class="sub">25 five-second microgames on five TV channels, each with a boss. Blorpo the alien needs the cash.</p>
+
+<div class="console" id="con">
+  <div class="antenna"></div>
+  <button class="sh l" data-k="L" aria-label="L shoulder">L</button>
+  <button class="sh r" data-k="R" aria-label="R shoulder">R</button>
+  <div class="dpad" id="dpad" role="group" aria-label="Direction pad">
+    <i class="h"></i><i class="v"></i><i class="c"></i>
+    <b class="u"></b><b class="d"></b><b class="l"></b><b class="r"></b>
+  </div>
+  <div class="screen">
+    <div class="label"><span><span class="led"></span>BLORP-O-VISION</span><span>SAUCER EDITION</span></div>
+    <div class="glass"><canvas id="scr" width="240" height="160" aria-label="Game screen"></canvas><div class="boot" id="boot">Booting…</div></div>
+    <div class="hint" id="hint">Tap a button or press a key to turn the sound on.</div>
+  </div>
+  <div class="ab"><button class="b" data-k="B" aria-label="B button">B</button><button class="a" data-k="A" aria-label="A button">A</button></div>
+  <div class="sys"><button data-k="SELECT">SELECT</button><button data-k="START">START</button></div>
+  <div class="eye"><div class="ball" aria-hidden="true"><div class="pupil" id="pupil"></div></div><button id="snd" aria-pressed="true">SOUND ON</button></div>
+</div>
+
+<ul class="keys">
+  <li><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> move</li>
+  <li><kbd>X</kbd> or <kbd>Space</kbd> A</li>
+  <li><kbd>Z</kbd> B</li>
+  <li><kbd>Enter</kbd> Start</li>
+  <li><kbd>Shift</kbd> Select</li>
+  <li><kbd>A</kbd> <kbd>S</kbd> L and R</li>
+  <li>Gamepads work too</li>
+</ul>
+<p class="about">Every microgame tells you its one verb, then gives you about five seconds. Clear a channel's boss to unlock the next host; clear them all for <b>Meltdown mode</b>. Best scores are kept in this browser. This is the real game: the same C code as the Game Boy Advance cartridge, compiled for the web.</p>
+
+<script src="game.js"></script>
+<script>
+{
+const G = window.MMGame;
+const BIT = {A: 1, B: 2, SELECT: 4, START: 8, RIGHT: 16, LEFT: 32, UP: 64, DOWN: 128, R: 256, L: 512};
+const KEYS = {ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', KeyX: 'A', KeyK: 'A', Space: 'A',
+  KeyZ: 'B', KeyJ: 'B', Enter: 'START', ShiftLeft: 'SELECT', ShiftRight: 'SELECT', Backspace: 'SELECT', KeyA: 'L', KeyS: 'R'};
+const SAVE_KEY = 'micro-meltdown.sram', SAVE_LEN = 1024;
+const $ = id => document.getElementById(id);
+const mem8 = (p, n) => new Uint8Array(G.memory.buffer, p, n);
+
+// ---------------------------------------------------------------- saves (SRAM)
+const toB64 = u => btoa(String.fromCharCode(...u));
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let savedB64 = '';
+function loadSave(hotB64) {
+  let s = null;
+  try { s = localStorage.getItem(SAVE_KEY); } catch (e) {}
+  s = s || hotB64 || '';
+  if (!s) return;
+  try { const d = fromB64(s); mem8(G.web_sram(), SAVE_LEN).set(d.subarray(0, SAVE_LEN)); savedB64 = s; } catch (e) {}
+}
+function checkSave() {
+  const s = toB64(mem8(G.web_sram(), SAVE_LEN));
+  if (s === savedB64) return;
+  savedB64 = s;
+  try { localStorage.setItem(SAVE_KEY, s); } catch (e) {}
+}
+
+// ---------------------------------------------------------------- sound: the GBA's four DMG channels
+const DUTY = [[0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,1],[1,0,0,0,0,1,1,1],[0,1,1,1,1,1,1,0]];
+const mk = () => ({on: false, vol: 0, dir: 0, per: 0, et: 0, len: 0, lenOn: 0, f: 0, ph: 0, duty: 2});
+const c1 = Object.assign(mk(), {sp: 0, sd: 0, ss: 0, st: 0, sh: 0, sen: false});
+const c2 = mk(), c3 = Object.assign(mk(), {code: 0, wave: new Float32Array(32)}), c4 = Object.assign(mk(), {lfsr: 0x7FFF, w7: 0, hz: 0, acc: 0});
+let audio = null, node = null, soundOn = true, seq = 0, seqStep = 0, lp = 0;
+
+function rd(io, o) { return io[o] | io[o + 1] << 8; }
+function trigEnv(c, cnt) { c.vol = cnt >> 12; c.dir = cnt >> 11 & 1; c.per = cnt >> 8 & 7; c.et = c.per; c.on = (cnt & 0xF800) !== 0; }
+function sweepCalc() { const d = c1.sh >> c1.ss; const n = c1.sd ? c1.sh - d : c1.sh + d; if (n > 2047) c1.on = false; return n; }
+// After each frame of game code: pick up register writes (a write with bit 15 set restarts the note).
+function apuSync() {
+  const io = mem8(G.web_io(), 0x400);
+  let cnt = rd(io, 0x62), f = rd(io, 0x64);
+  c1.duty = cnt >> 6 & 3;
+  if (f & 0x8000) {
+    io[0x65] &= 0x7F; trigEnv(c1, cnt); c1.len = 64 - (cnt & 63); c1.lenOn = f >> 14 & 1; c1.f = f & 2047;
+    const sw = rd(io, 0x60); c1.sp = sw >> 4 & 7; c1.sd = sw >> 3 & 1; c1.ss = sw & 7; c1.sh = c1.f; c1.st = c1.sp || 8; c1.sen = !!(c1.sp || c1.ss);
+    if (c1.ss) sweepCalc();
+  } else c1.f = f & 2047;
+  if (!(cnt & 0xF800)) c1.on = false;
+
+  cnt = rd(io, 0x68); f = rd(io, 0x6C);
+  c2.duty = cnt >> 6 & 3;
+  if (f & 0x8000) { io[0x6D] &= 0x7F; trigEnv(c2, cnt); c2.len = 64 - (cnt & 63); c2.lenOn = f >> 14 & 1; }
+  c2.f = f & 2047;
+  if (!(cnt & 0xF800)) c2.on = false;
+
+  const sel = rd(io, 0x70); cnt = rd(io, 0x72); f = rd(io, 0x74);
+  c3.code = cnt & 0x8000 ? 0.75 : [0, 1, 0.5, 0.25][cnt >> 13 & 3];
+  if (f & 0x8000) {
+    io[0x75] &= 0x7F; c3.on = true; c3.len = 256 - (cnt & 255); c3.lenOn = f >> 14 & 1; c3.ph = 0;
+    for (let i = 0; i < 16; i++) { c3.wave[i * 2] = (io[0x90 + i] >> 4) - 7.5; c3.wave[i * 2 + 1] = (io[0x90 + i] & 15) - 7.5; }
+  }
+  c3.f = f & 2047;
+  if (!(sel & 0x80)) c3.on = false;
+
+  cnt = rd(io, 0x78); f = rd(io, 0x7C);
+  if (f & 0x8000) { io[0x7D] &= 0x7F; trigEnv(c4, cnt); c4.len = 64 - (cnt & 63); c4.lenOn = f >> 14 & 1; c4.lfsr = 0x7FFF; }
+  const r = f & 7, s = f >> 4 & 15;
+  c4.w7 = f >> 3 & 1; c4.hz = 524288 / (r || 0.5) / (2 << s);
+  if (!(cnt & 0xF800)) c4.on = false;
+}
+function clockLen(c, max) { if (c.lenOn && c.len > 0 && --c.len === 0) c.on = false; }
+function clockEnv(c) { if (c.per && --c.et <= 0) { c.et = c.per; if (c.dir && c.vol < 15) c.vol++; else if (!c.dir && c.vol > 0) c.vol--; } }
+function render(out, sr) {
+  const OS = 4, k = 1 - Math.exp(-2 * Math.PI * 9000 / sr);
+  for (let i = 0; i < out.length; i++) {
+    seq += 512;
+    if (seq >= sr) {
+      seq -= sr; seqStep = (seqStep + 1) & 7;
+      if (!(seqStep & 1)) for (const c of [c1, c2, c3, c4]) clockLen(c);
+      if ((seqStep === 2 || seqStep === 6) && c1.sen && --c1.st <= 0) {
+        c1.st = c1.sp || 8;
+        if (c1.sp) { const n = sweepCalc(); if (c1.on && c1.ss) { c1.sh = c1.f = n; sweepCalc(); } }
+      }
+      if (seqStep === 7) { clockEnv(c1); clockEnv(c2); clockEnv(c4); }
+    }
+    let acc = 0;
+    const i1 = 131072 / (2048 - c1.f) / (sr * OS), i2 = 131072 / (2048 - c2.f) / (sr * OS);
+    const i3 = 2097152 / (2048 - c3.f) / (sr * OS), i4 = c4.hz / (sr * OS);
+    for (let o = 0; o < OS; o++) {
+      if (c1.on) { c1.ph = (c1.ph + i1) % 1; acc += DUTY[c1.duty][c1.ph * 8 | 0] ? c1.vol : -c1.vol; }
+      if (c2.on) { c2.ph = (c2.ph + i2) % 1; acc += DUTY[c2.duty][c2.ph * 8 | 0] ? c2.vol : -c2.vol; }
+      if (c3.on) { c3.ph = (c3.ph + i3) % 32; acc += c3.wave[c3.ph | 0] * c3.code * 2; }
+      if (c4.on) {
+        c4.acc += i4;
+        while (c4.acc >= 1) {
+          c4.acc -= 1;
+          const x = (c4.lfsr ^ c4.lfsr >> 1) & 1;
+          c4.lfsr = c4.lfsr >> 1 | x << 14;
+          if (c4.w7) c4.lfsr = c4.lfsr & ~0x40 | x << 6;
+        }
+        acc += c4.lfsr & 1 ? -c4.vol : c4.vol;
+      }
+    }
+    lp += (acc / OS - lp) * k;
+    out[i] = lp / 84;
+  }
+}
+function startAudio() {
+  if (!soundOn) return;
+  if (!audio) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      audio = new AC();
+      node = audio.createScriptProcessor(1024, 1, 1);
+      node.onaudioprocess = e => render(e.outputBuffer.getChannelData(0), audio.sampleRate);
+      node.connect(audio.destination);
+    } catch (e) { audio = null; return; }
+  }
+  if (audio.state !== 'running') audio.resume().catch(() => {});
+  if ($('hint').textContent) { $('hint').textContent = ''; fit(); }
+}
+$('snd').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('snd').setAttribute('aria-pressed', soundOn);
+  $('snd').textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
+  if (soundOn) startAudio(); else if (audio) audio.suspend();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!audio) return;
+  if (document.hidden) audio.suspend(); else if (soundOn) audio.resume().catch(() => {});
+});
+
+// ---------------------------------------------------------------- input
+let kbd = 0, pad = 0, pulse = 0;
+const touches = new Map();
+addEventListener('keydown', e => {
+  const k = KEYS[e.code];
+  if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  startAudio();
+  if (!(kbd & BIT[k])) pulse |= BIT[k];
+  kbd |= BIT[k];
+});
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) { kbd &= ~BIT[k]; e.preventDefault(); } });
+addEventListener('blur', () => { kbd = 0; touches.clear(); });
+
+const con = $('con'), dp = $('dpad');
+function bitsAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const b = el && el.closest('[data-k]');
+  if (b) return BIT[b.dataset.k];
+  const r = dp.getBoundingClientRect();
+  const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+  if (Math.hypot(dx, dy) > r.width * 0.75 || Math.hypot(dx, dy) < r.width * 0.1) return 0;
+  let m = 0;
+  if (Math.abs(dx) > Math.abs(dy) * 0.414) m |= dx > 0 ? BIT.RIGHT : BIT.LEFT;
+  if (Math.abs(dy) > Math.abs(dx) * 0.414) m |= dy > 0 ? BIT.DOWN : BIT.UP;
+  return m;
+}
+con.addEventListener('pointerdown', e => {
+  const m = bitsAt(e.clientX, e.clientY);
+  if (!m) return;
+  e.preventDefault();
+  startAudio();
+  try { con.setPointerCapture(e.pointerId); } catch (err) {}
+  touches.set(e.pointerId, m);
+  pulse |= m;
+});
+con.addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  const m = bitsAt(e.clientX, e.clientY), old = touches.get(e.pointerId);
+  pulse |= m & ~old;
+  touches.set(e.pointerId, m);
+});
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) con.addEventListener(t, e => touches.delete(e.pointerId));
+con.addEventListener('contextmenu', e => e.preventDefault());
+// keyboard users: the on-screen buttons stay out of the tab order, the keys above drive the game
+for (const b of con.querySelectorAll('[data-k]')) b.tabIndex = -1;
+
+function pollPad() {
+  pad = 0;
+  const gp = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const g of gp) {
+    if (!g) continue;
+    const p = i => g.buttons[i] && g.buttons[i].pressed;
+    const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+    if (p(1) || p(3)) pad |= BIT.A;
+    if (p(0) || p(2)) pad |= BIT.B;
+    if (p(9)) pad |= BIT.START;
+    if (p(8)) pad |= BIT.SELECT;
+    if (p(4) || p(6)) pad |= BIT.L;
+    if (p(5) || p(7)) pad |= BIT.R;
+    if (p(12) || ay < -0.5) pad |= BIT.UP;
+    if (p(13) || ay > 0.5) pad |= BIT.DOWN;
+    if (p(14) || ax < -0.5) pad |= BIT.LEFT;
+    if (p(15) || ax > 0.5) pad |= BIT.RIGHT;
+  }
+}
+let padLast = 0;
+function held() {
+  let t = 0;
+  for (const m of touches.values()) t |= m;
+  pulse |= pad & ~padLast;
+  padLast = pad;
+  return kbd | pad | t;
+}
+
+// ---------------------------------------------------------------- screen
+const cv = $('scr'), cx = cv.getContext('2d'), img = cx.createImageData(240, 160);
+const px = new Uint32Array(img.data.buffer), pal32 = new Uint32Array(256);
+function draw() {
+  const io = mem8(G.web_io(), 2), page = io[0] & 0x10 ? 0xA000 : 0;
+  const pal = new Uint16Array(G.memory.buffer, G.web_pal(), 256);
+  for (let i = 0; i < 256; i++) {
+    const c = pal[i], r = c & 31, g = c >> 5 & 31, b = c >> 10 & 31;
+    pal32[i] = 0xFF000000 | (b << 3 | b >> 2) << 16 | (g << 3 | g >> 2) << 8 | (r << 3 | r >> 2);
+  }
+  const v = mem8(G.web_vram() + page, 240 * 160);
+  for (let i = 0; i < 38400; i++) px[i] = pal32[v[i]];
+  cx.putImageData(img, 0, 0);
+}
+// Whole-pixel scaling where it fits, so the art stays crisp.
+const glass = cv.parentElement;
+function fit() {
+  const dpr = window.devicePixelRatio || 1;
+  // keep the whole console on screen: the height everything but the picture needs, measured
+  const other = con.offsetTop + con.offsetHeight - cv.offsetHeight + 16;
+  const w = Math.min(glass.clientWidth, Math.max(240, (innerHeight - other) * 1.5));
+  const snap = Math.floor(w * dpr / 240) * 240 / dpr;
+  cv.style.width = (snap >= w * 0.8 ? snap : w) + 'px';
+}
+const ro = new ResizeObserver(fit);
+ro.observe(glass);
+addEventListener('resize', fit);
+
+// googly eye looks where you push
+const pupil = $('pupil'), arrows = {UP: dp.querySelector('.u'), DOWN: dp.querySelector('.d'), LEFT: dp.querySelector('.l'), RIGHT: dp.querySelector('.r')};
+const btns = [...con.querySelectorAll('[data-k]')];
+let shown = -1;
+function showHeld(h) {
+  if (h === shown) return;
+  shown = h;
+  for (const b of btns) b.classList.toggle('on', !!(h & BIT[b.dataset.k]));
+  for (const k in arrows) arrows[k].classList.toggle('on', !!(h & BIT[k]));
+  const dx = (h & BIT.RIGHT ? 1 : 0) - (h & BIT.LEFT ? 1 : 0), dy = (h & BIT.DOWN ? 1 : 0) - (h & BIT.UP ? 1 : 0);
+  const s = h & (BIT.A | BIT.B) ? 0.7 : 1;
+  pupil.style.transform = `translate(${dx * 28}%, ${dy * 28}%) scale(${s})`;
+}
+
+// ---------------------------------------------------------------- main loop: one game frame per 1/59.73 s
+const PERIOD = 1000 / 59.7275;
+let last = 0, acc = 0, frameNo = 0;
+function loop(t) {
+  let dt = last ? t - last : PERIOD;
+  last = t;
+  if (dt > 250) dt = PERIOD;
+  acc += dt;
+  let n = 0;
+  while (acc >= PERIOD - 2 && n < 4) { n++; acc -= PERIOD; }
+  if (acc < 0 || n === 4) acc = Math.max(0, Math.min(acc, PERIOD));
+  pollPad();
+  for (let i = 0; i < n; i++) {
+    const h = held();
+    G.web_vblank(h | pulse);
+    pulse = 0;
+    apuSync();
+    if (++frameNo % 30 === 0) checkSave();
+  }
+  if (n) { draw(); showHeld(held()); }
+  requestAnimationFrame(loop);
+}
+function start(d) {
+  loadSave(d && d.sram);
+  G.web_init();
+  apuSync();
+  draw();
+  $('boot').remove();
+  fit();
+  requestAnimationFrame(loop);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({sram: savedB64}));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}
+</script>
+</body>
+</html>

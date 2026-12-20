@@ -420,7 +420,7 @@ static void abduct_update(void) {
         cw_t[i]++;
         if (cw_st[i] == 1) {
             if ((cw_t[i] % 160) < 120) cw_x[i] += cw_vx[i] * (m_diff + 2) / 3;
-            if (cw_x[i] < FX(-20) || cw_x[i] > FX(260)) cw_st[i] = 0;
+            if (cw_x[i] < -FX(20) || cw_x[i] > FX(260)) cw_st[i] = 0;
             if (ab_beam && iabs(cx - ux) < 14) { cw_st[i] = 2; sfx(SFX_BOING); }
         } else if (cw_st[i] == 2) {
             if (!ab_beam || iabs(cx - ux) > 18) { cw_st[i] = 3; cw_vy[i] = 0; }

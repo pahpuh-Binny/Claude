@@ -9,8 +9,19 @@ typedef signed short s16;
 typedef signed int s32;
 typedef signed long long s64;
 
+#ifdef WEB
+// Browser build: the hardware is plain memory that the page's script reads (screen, sound) and
+// writes (buttons). Register addresses keep their low bits as offsets into g_io.
+extern u8 g_io[0x400];
+extern u16 g_vram[0xA000];
+extern u16 g_pal[256];
+extern u8 g_sram[0x8000];
+#define REG16(a) (*(volatile u16 *)(g_io + ((a) & 0x3FF)))
+#define REG32(a) (*(volatile u32 *)(g_io + ((a) & 0x3FF)))
+#else
 #define REG16(a) (*(volatile u16 *)(a))
 #define REG32(a) (*(volatile u32 *)(a))
+#endif
 
 #define REG_DISPCNT   REG16(0x04000000)
 #define REG_DISPSTAT  REG16(0x04000004)
@@ -40,7 +51,7 @@ typedef signed long long s64;
 #define REG_SNDDSCNT  REG16(0x04000082)
 #define REG_SNDSTAT   REG16(0x04000084)
 #define REG_SNDBIAS   REG16(0x04000088)
-#define WAVE_RAM      ((volatile u32 *)0x04000090)
+#define WAVE_RAM      (&REG32(0x04000090))
 
 #define REG_DMA3SAD   REG32(0x040000D4)
 #define REG_DMA3DAD   REG32(0x040000D8)
@@ -52,9 +63,15 @@ typedef signed long long s64;
 #define REG_WAITCNT   REG16(0x04000204)
 #define REG_IME       REG16(0x04000208)
 
+#ifdef WEB
+#define PAL_BG   ((volatile u16 *)g_pal)
+#define VRAM     ((volatile u16 *)g_vram)
+#define SRAM     ((volatile u8 *)g_sram)
+#else
 #define PAL_BG   ((volatile u16 *)0x05000000)
 #define VRAM     ((volatile u16 *)0x06000000)
 #define SRAM     ((volatile u8 *)0x0E000000)
+#endif
 
 #define KEY_A      0x0001
 #define KEY_B      0x0002
@@ -69,11 +86,30 @@ typedef signed long long s64;
 #define KEY_DPAD   0x00F0
 #define KEY_ANY    0x03FF
 
+#ifdef WEB
+#define LC
+#define EWRAM_BSS
+static inline void vblank_wait(void) {}
+#else
 #define LC __attribute__((long_call))
 #define EWRAM_BSS __attribute__((section(".ewram")))
-
 static inline void vblank_wait(void) {
     __asm__ volatile("swi 0x05" ::: "r0", "r1", "r2", "r3", "memory");
+}
+#endif
+
+// 32-bit DMA3 copy (ctl as written to DMA3CNT: count | 0x84000000, or 0x85000000 for a fixed source).
+static inline void dma3(const volatile void *src, void *dst, u32 ctl) {
+#ifdef WEB
+    const volatile u32 *s = (const volatile u32 *)src;
+    u32 *d = (u32 *)dst;
+    int fixed = ((ctl >> 23) & 3) == 2;
+    for (u32 n = ctl & 0xFFFF; n; n--) { *d++ = *s; if (!fixed) s++; }
+#else
+    REG_DMA3SAD = (u32)src;
+    REG_DMA3DAD = (u32)dst;
+    REG_DMA3CNT = ctl;
+#endif
 }
 
 #endif

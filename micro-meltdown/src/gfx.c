@@ -7,7 +7,7 @@ static volatile u32 s_fill;
 void gfx_init(void) {
     REG_DISPCNT = 0x0004 | 0x0400; // mode 4, BG2 on, page 0 shown
     for (int i = 0; i < PAL_COUNT; i++) PAL_BG[i] = PALETTE[i];
-    g_back = (u16 *)0x0600A000;
+    g_back = (u16 *)VRAM + 0x5000;
     for (int i = 0; i <= 256; i++) CIRC[i] = isqrt(65536 - i * i);
     RECIP[0] = 0;
     for (int i = 1; i < 512; i++) RECIP[i] = 65536 / i;
@@ -15,15 +15,13 @@ void gfx_init(void) {
 
 void gfx_flip(void) {
     REG_DISPCNT ^= 0x0010;
-    g_back = (REG_DISPCNT & 0x0010) ? (u16 *)0x06000000 : (u16 *)0x0600A000;
+    g_back = (u16 *)VRAM + ((REG_DISPCNT & 0x0010) ? 0 : 0x5000);
 }
 
 void gfx_clear(int c) {
     c &= 255;
     s_fill = c | (c << 8) | (c << 16) | (c << 24);
-    REG_DMA3SAD = (u32)&s_fill;
-    REG_DMA3DAD = (u32)g_back;
-    REG_DMA3CNT = (240 * 160 / 4) | 0x85000000; // 32-bit, fixed source
+    dma3(&s_fill, g_back, (240 * 160 / 4) | 0x85000000); // 32-bit, fixed source
 }
 
 void pal_set(int idx, u32 rgb) {

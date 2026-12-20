@@ -54,6 +54,7 @@ static unsigned parse_keys(const char *s) {
 
 static unsigned stop_addr;
 static int stop_val, inputs_off;
+static FILE *wavf;
 static void frame(void) {
     if (stop_addr && (int)core->busRead32(core, stop_addr) >= stop_val) inputs_off = 1;
     core->setKeys(core, inputs_off ? 0 : (keys | holdkeys));
@@ -65,6 +66,7 @@ static void frame(void) {
         if (n > 4096) n = 4096;
         blip_read_samples(l, s, n, 0);
         for (int i = 0; i < n; i++) { asum += (double)s[i] * s[i]; acount++; }
+        if (wavf) fwrite(s, 2, n, wavf);
     }
     blip_t *r = core->getAudioChannel(core, 1);
     while ((n = blip_samples_avail(r)) > 0) {
@@ -98,6 +100,7 @@ static void shot(const char *path) {
 }
 
 int main(int argc, char **argv) {
+    if (getenv("HARNESS_WAV")) wavf = fopen(getenv("HARNESS_WAV"), "wb");   // raw s16 mono, 32768 Hz
     if (argc < 4) { fprintf(stderr, "usage: %s rom.gba script.txt outdir\n", argv[0]); return 1; }
     mLogSetDefaultLogger(&quiet_logger);
     core = mCoreFind(argv[1]);
