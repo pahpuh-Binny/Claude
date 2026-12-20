@@ -723,8 +723,526 @@ function mySym(id, x, y, r, K) {
 }
 T.customBody = customBody;
 
+const LETTERS = {
+  I: [0.1, p => `M${p(0.5, 0)}L${p(0.5, 1)}`],
+  V: [0.62, p => `M${p(0, 0)}L${p(0.5, 1)}L${p(1, 0)}`],
+  X: [0.62, p => `M${p(0, 0)}L${p(1, 1)}M${p(1, 0)}L${p(0, 1)}`],
+  T: [0.7, p => `M${p(0, 0)}L${p(1, 0)}M${p(0.5, 0)}L${p(0.5, 1)}`],
+  A: [0.72, p => `M${p(0, 1)}L${p(0.5, 0)}L${p(1, 1)}M${p(0.2, 0.64)}L${p(0.8, 0.64)}`],
+  R: [0.62, p => `M${p(0, 1)}L${p(0, 0)}L${p(0.55, 0)}Q${p(1, 0)} ${p(1, 0.26)}Q${p(1, 0.52)} ${p(0.55, 0.52)}L${p(0, 0.52)}M${p(0.45, 0.52)}L${p(1, 1)}`],
+  O: [0.72, p => `M${p(0.5, 0)}C${p(1.15, 0)} ${p(1.15, 1)} ${p(0.5, 1)}C${p(-0.15, 1)} ${p(-0.15, 0)} ${p(0.5, 0)}Z`],
+  0: [0.55, p => `M${p(0.5, 0)}C${p(1.15, 0)} ${p(1.15, 1)} ${p(0.5, 1)}C${p(-0.15, 1)} ${p(-0.15, 0)} ${p(0.5, 0)}Z`],
+  B: [0.58, p => `M${p(0, 0)}L${p(0, 1)}L${p(0.6, 1)}Q${p(1, 1)} ${p(1, 0.75)}Q${p(1, 0.5)} ${p(0.55, 0.5)}L${p(0, 0.5)}M${p(0, 0)}L${p(0.55, 0)}Q${p(0.92, 0)} ${p(0.92, 0.25)}Q${p(0.92, 0.5)} ${p(0.55, 0.5)}`],
+  J: [0.55, p => `M${p(0.3, 0)}L${p(1, 0)}M${p(0.72, 0)}L${p(0.72, 0.7)}Q${p(0.72, 1)} ${p(0.38, 1)}Q${p(0.02, 1)} ${p(0.02, 0.72)}`]
+};
+/* A word drawn in strokes, centred on x, y with letter height h. */
+function word(str, x, y, h, at) {
+  const ch = String(str).split('').filter(c => LETTERS[c]), gap = h * 0.2;
+  const tot = ch.reduce((t, c) => t + LETTERS[c][0] * h, 0) + gap * Math.max(0, ch.length - 1);
+  let x0 = x - tot / 2, d = '';
+  ch.forEach(c => {
+    const [wf, fn] = LETTERS[c], w = wf * h;
+    d += fn((u, v) => P2(x0 + u * w, y - h / 2 + v * h));
+    x0 += w + gap;
+  });
+  return `<path d="${d}" ${at}/>`;
+}
+/* stroke scaled to the glyph, never thinner than a hairline */
+const ks = (K, w, col) => `fill="none" stroke="${K.art ? K.P.line : col}" stroke-width="${f(Math.max(K.lw * 0.45, w))}"`;
+const red = K => mix(K.P.sol, '#b3262e', 0.72);
+const green = K => mix('#4e8a3e', K.P.stone, 0.22);
+const wood = K => mix(K.P.sol, '#6b4423', 0.55);
+const ellD = (x, y, rx, ry) => `M${P2(x - rx, y)}a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0Z`;
+const ringD = (x, y, R, r) => ellD(x, y, R, R) + ellD(x, y, r, r);
+const rect = (x, y, w, h, at, rx = 0) => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}"${rx ? ` rx="${f(rx)}"` : ''} ${at}/>`;
+function leaf(x, y, len, ang, wd, at) {
+  const tx = x + Math.cos(ang) * len, ty = y + Math.sin(ang) * len, nx = -Math.sin(ang) * wd, ny = Math.cos(ang) * wd;
+  const mx = (x + tx) / 2, my = (y + ty) / 2;
+  return `<path d="M${P2(x, y)}Q${P2(mx + nx, my + ny)} ${P2(tx, ty)}Q${P2(mx - nx, my - ny)} ${P2(x, y)}Z" ${at}/>`;
+}
+/* a flame or drop: pointed at the top, round at the base */
+const flame = (x, y, w, h, at) =>
+  `<path d="M${P2(x, y - h)}C${P2(x + w * 1.2, y - h * 0.4)} ${P2(x + w, y)} ${P2(x, y)}C${P2(x - w, y)} ${P2(x - w * 1.2, y - h * 0.4)} ${P2(x, y - h)}Z" ${at}/>`;
+/* lemniscate of Bernoulli: half width w, half height h */
+function lemD(x, y, w, h) {
+  const pts = [];
+  for (let i = 0; i <= 72; i++) {
+    const t = i / 72 * TAU, sn = Math.sin(t), d = 1 + sn * sn;
+    pts.push([x + w * Math.cos(t) / d, y + h * 2.83 * sn * Math.cos(t) / d]);
+  }
+  return pathD(pts);
+}
+function roseFlower(x, y, r, K, fill) {
+  let s = '';
+  for (let i = 0; i < 5; i++) { const [px, py] = polar(x, y, r * 0.48, -PI / 2 + i * TAU / 5); s += circ(px, py, r * 0.46, K.fs(fill, 0.6)); }
+  for (let i = 0; i < 5; i++) { const [px, py] = polar(x, y, r * 0.22, -PI / 2 + PI / 5 + i * TAU / 5); s += circ(px, py, r * 0.27, K.fs(mix(fill, '#ffffff', 0.18), 0.5)); }
+  return s + circ(x, y, r * 0.16, K.fs(K.P.sol, 0.5));
+}
+function lilyFlower(x, y, r, K) {
+  let s = lotusRing(x, y, r * 0.08, r * 0.98, 6, K, K.P.glow, 0, 0.6) + lotusRing(x, y, r * 0.06, r * 0.62, 6, K, mix(K.P.glow, K.P.luna, 0.3), PI / 6, 0.4);
+  for (let i = 0; i < 6; i++) {
+    const a = -PI / 2 + PI / 6 + i * TAU / 6, [ax, ay] = polar(x, y, r * 0.42, a);
+    s += seg(x, y, ax, ay, ks(K, r * 0.03, mix(K.P.sol, K.P.line, 0.3))) + circ(ax, ay, r * 0.06, K.dot(mix(K.P.sol, '#a3501e', 0.5)));
+  }
+  return s;
+}
+function chalice(x, y, s, K, fill) {
+  const d = `M${P2(x - 0.55 * s, y - 0.6 * s)}L${P2(x + 0.55 * s, y - 0.6 * s)}C${P2(x + 0.55 * s, y - 0.05 * s)} ${P2(x + 0.25 * s, y + 0.12 * s)} ${P2(x + 0.07 * s, y + 0.14 * s)}` +
+    `L${P2(x + 0.07 * s, y + 0.55 * s)}Q${P2(x + 0.42 * s, y + 0.6 * s)} ${P2(x + 0.45 * s, y + 0.78 * s)}L${P2(x - 0.45 * s, y + 0.78 * s)}` +
+    `Q${P2(x - 0.42 * s, y + 0.6 * s)} ${P2(x - 0.07 * s, y + 0.55 * s)}L${P2(x - 0.07 * s, y + 0.14 * s)}C${P2(x - 0.25 * s, y + 0.12 * s)} ${P2(x - 0.55 * s, y - 0.05 * s)} ${P2(x - 0.55 * s, y - 0.6 * s)}Z`;
+  return `<path d="${d}" ${K.fs(fill, 0.8)}/>` + `<path d="${ellD(x, y - 0.6 * s, 0.55 * s, 0.1 * s)}" ${K.fs(mix(fill, K.P.glow, 0.35), 0.6)}/>` +
+    `<path d="${ellD(x, y + 0.33 * s, 0.14 * s, 0.07 * s)}" ${K.fs(fill, 0.5)}/>`;
+}
+/* an upright sword, tip at yt and pommel at yp, blade half width w */
+function swordUp(x, yt, yp, w, K) {
+  const yg = yt + (yp - yt) * 0.72;
+  return poly([[x, yt], [x + w, yt + w * 2.2], [x + w, yg], [x - w, yg], [x - w, yt + w * 2.2]], K.fs(K.P.luna, 0.7)) +
+    seg(x, yt + w * 2.6, x, yg - w, ks(K, w * 0.18, mix(K.P.luna, K.P.inner, 0.4))) +
+    rect(x - w * 0.6, yg + w * 0.6, w * 1.2, yp - yg - w * 1.2, K.fs(wood(K), 0.6)) +
+    rect(x - w * 3.4, yg, w * 6.8, w * 0.95, K.fs(K.P.sol, 0.7), w * 0.45) + circ(x, yp, w * 0.95, K.fs(K.P.sol, 0.7));
+}
+/* a key pointing up, bow at the bottom, drawn round 0 0 */
+function keyShape(L, K, fill) {
+  const bit = [[0.04, -0.74], [0.3, -0.74], [0.3, -0.63], [0.17, -0.63], [0.17, -0.57], [0.3, -0.57], [0.3, -0.46], [0.04, -0.46]].map(([u, v]) => [u * L, v * L]);
+  return rect(-0.05 * L, -0.76 * L, 0.1 * L, 1.26 * L, K.fs(fill, 0.6)) + poly(bit, K.fs(fill, 0.6)) +
+    `<path d="${ringD(0, 0.64 * L, 0.2 * L, 0.11 * L)}" fill-rule="evenodd" ${K.fs(fill, 0.6)}/>`;
+}
+const pentD = (x, y, r, rot = -PI / 2) => starPath(x, y, r, 5, 2, rot);
+
+/* Emblems of the Major Arcana, painted inside the card's panel: centre x, y, unit r
+   (the panel is about 2r wide and 3.3r tall). */
+const ARCANA = {
+  fool(x, y, r, K) {
+    const P = K.P;
+    let s = sunSym(x + r * 0.5, y - r * 1.05, r * 0.3, K, 10);
+    s += poly([[x - r * 1.05, y + r * 0.82], [x + r * 0.28, y + r * 0.82], [x + r * 0.42, y + r * 1.0], [x + r * 0.34, y + r * 1.45], [x - r * 1.05, y + r * 1.45]], K.fs(mix(P.stone, P.line, 0.12), 0.7));
+    s += `<path d="M${P2(x, y + r * 0.1)}Q${P2(x - r * 0.12, y + r * 0.5)} ${P2(x + r * 0.02, y + r * 0.8)}" ${ks(K, r * 0.06, green(K))}/>`;
+    s += leaf(x - r * 0.06, y + r * 0.45, r * 0.34, PI + 0.5, r * 0.1, K.fs(green(K), 0.5)) + leaf(x - r * 0.02, y + r * 0.6, r * 0.3, -0.4, r * 0.09, K.fs(green(K), 0.5));
+    return s + roseFlower(x, y - r * 0.2, r * 0.52, K, P.glow);
+  },
+  magician(x, y, r, K) {
+    const P = K.P;
+    let s = `<path d="${lemD(x, y - r * 1.12, r * 0.5, r * 0.17)}" ${ks(K, r * 0.09, P.sol)}/>`;
+    s += sparkle(x, y - r * 0.72, r * 0.3, K, 0.9);
+    s += rect(x - r * 0.06, y - r * 0.62, r * 0.12, r * 1.3, K.fs(P.glow, 0.6)) + circ(x, y - r * 0.64, r * 0.1, K.fs(P.sol, 0.6)) + circ(x, y + r * 0.68, r * 0.1, K.fs(P.sol, 0.6));
+    s += rect(x - r * 0.95, y + r * 0.98, r * 1.9, r * 0.14, K.fs(mix(P.stone, P.sol, 0.35), 0.6));
+    s += chalice(x - r * 0.6, y + r * 0.8, r * 0.2, K, P.sol) + circ(x + r * 0.6, y + r * 0.86, r * 0.12, K.fs(P.sol, 0.5)) + `<path d="${pentD(x + r * 0.6, y + r * 0.86, r * 0.09)}" ${ks(K, r * 0.02, P.line)}/>`;
+    return s;
+  },
+  priestess(x, y, r, K) {
+    const P = K.P, dark = mix(P.inner, '#000000', 0.3), light = mix(P.luna, '#ffffff', 0.5), vl = mix(P.stone, P.sol, 0.22);
+    let s = rect(x - r * 0.56, y - r * 1.0, r * 1.12, r * 1.75, K.fs(vl, 0.5));
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) {
+      const px = x + (i - 1) * r * 0.34 + (j % 2 ? r * 0.17 : 0), py = y - r * 0.82 + j * r * 0.46;
+      if (Math.abs(px - x) < r * 0.5) s += circ(px, py, r * 0.06, K.dot(red(K)));
+    }
+    [[-1, dark, 'B', light], [1, light, 'J', dark]].forEach(([sd, col, ch, ink]) => {
+      const px = x + sd * r * 0.74;
+      s += rect(px - r * 0.15, y - r * 1.05, r * 0.3, r * 2.3, K.fs(col, 0.6)) + `<path d="${ellD(px, y - r * 1.1, r * 0.24, r * 0.1)}" ${K.fs(col, 0.6)}/>` +
+        word(ch, px, y - r * 0.6, r * 0.24, ks(K, r * 0.035, ink));
+    });
+    s += crescent(x, y - r * 0.2, r * 0.3, 0, -r * 0.14, r * 0.28, K.fs(P.luna, 0.7)) + circ(x, y - r * 0.42, r * 0.15, K.fs(P.luna, 0.7));
+    return s + crescent(x, y + r * 0.95, r * 0.3, 0, -r * 0.15, r * 0.28, K.fs(P.luna, 0.8));
+  },
+  empress(x, y, r, K) {
+    const P = K.P, cy = y - r * 0.2, cop = mix(P.sol, '#3f8f5a', 0.45);
+    let s = '';
+    for (let i = 0; i < 12; i++) {
+      const [px, py] = polar(x, cy, r * 0.82, PI + 0.22 + i * (PI - 0.44) / 11);
+      s += `<path d="${starPath(px, py, r * 0.09, 5, 2)}" ${K.fs(P.sol, 0.35)}/>`;
+    }
+    s += rect(x - r * 0.08, cy + r * 0.34, r * 0.16, r * 0.82, K.fs(cop, 0.6)) + rect(x - r * 0.32, cy + r * 0.62, r * 0.64, r * 0.15, K.fs(cop, 0.6));
+    s += `<path d="${ringD(x, cy, r * 0.42, r * 0.27)}" fill-rule="evenodd" ${K.fs(cop, 0.7)}/>`;
+    for (let i = 0; i < 5; i++) s += seg(x - r * 0.8 + i * r * 0.4, y + r * 1.4, x - r * 0.7 + i * r * 0.4, y + r * 1.05, ks(K, r * 0.04, P.sol)) + leaf(x - r * 0.7 + i * r * 0.4, y + r * 1.05, r * 0.18, -PI / 2, r * 0.05, K.fs(P.sol, 0.3));
+    return s;
+  },
+  emperor(x, y, r, K) {
+    const P = K.P, st = mix(P.stone, P.sol, 0.35);
+    let s = poly([[x - r * 0.62, y + r * 0.5], [x + r * 0.62, y + r * 0.5], [x + r * 0.8, y + r * 0.32], [x - r * 0.44, y + r * 0.32]], K.fs(mix(st, P.glow, 0.25), 0.7)) +
+      poly([[x + r * 0.62, y + r * 0.5], [x + r * 0.8, y + r * 0.32], [x + r * 0.8, y + r * 1.1], [x + r * 0.62, y + r * 1.28]], K.fs(mix(st, P.inner, 0.3), 0.7)) +
+      rect(x - r * 0.62, y + r * 0.5, r * 1.24, r * 0.78, K.fs(st, 0.7));
+    const horn = sd => `M${P2(x, y + r * 0.05)}C${P2(x, y - r * 0.7)} ${P2(x + sd * r * 0.66, y - r * 0.95)} ${P2(x + sd * r * 0.74, y - r * 0.5)}C${P2(x + sd * r * 0.8, y - r * 0.2)} ${P2(x + sd * r * 0.52, y - r * 0.1)} ${P2(x + sd * r * 0.42, y - r * 0.3)}`;
+    s += `<path d="${horn(-1)}${horn(1)}M${P2(x, y - r * 0.1)}L${P2(x, y + r * 0.22)}" ${ks(K, r * 0.13, mix(P.sol, '#c4421d', 0.4))}/>`;
+    return s;
+  },
+  hierophant(x, y, r, K) {
+    const P = K.P;
+    let s = `<g transform="translate(${P2(x, y + r * 0.15)}) rotate(36)">${keyShape(r * 1.05, K, P.sol)}</g><g transform="translate(${P2(x, y + r * 0.15)}) rotate(-36)">${keyShape(r * 1.05, K, P.luna)}</g>`;
+    const cx = x, cy = y - r * 1.12;
+    s += seg(cx, cy - r * 0.26, cx, cy + r * 0.34, ks(K, r * 0.06, P.sol));
+    [[-0.2, 0.16], [-0.06, 0.24], [0.08, 0.32]].forEach(([dy, w]) => { s += seg(cx - r * w, cy + r * dy, cx + r * w, cy + r * dy, ks(K, r * 0.05, P.sol)); });
+    return s;
+  },
+  lovers(x, y, r, K) {
+    const P = K.P, g = green(K);
+    let s = poly([[x - r * 0.3, y + r * 1.3], [x, y + r * 0.5], [x + r * 0.3, y + r * 1.3]], K.fs(mix(P.stone, P.luna, 0.3), 0.6));
+    s += rect(x - r * 0.58, y + r * 0.2, r * 0.08, r * 1.1, K.fs(wood(K), 0.5)) + rect(x + r * 0.5, y + r * 0.2, r * 0.08, r * 1.1, K.fs(wood(K), 0.5));
+    [[-0.54, 0.1], [-0.72, 0.32], [-0.36, 0.32]].forEach(([u, v]) => { s += flame(x + u * r, y + v * r, r * 0.09, r * 0.3, K.fs(red(K), 0.5)); });
+    s += circ(x + r * 0.54, y + r * 0.12, r * 0.3, K.fs(g, 0.6));
+    [[0.45, 0.05], [0.64, 0.18], [0.5, 0.26]].forEach(([u, v]) => { s += circ(x + u * r, y + v * r, r * 0.05, K.dot(red(K))); });
+    s += `<path d="M${P2(x + r * 0.7, y + r * 1.15)}C${P2(x + r * 0.3, y + r * 0.95)} ${P2(x + r * 0.8, y + r * 0.75)} ${P2(x + r * 0.46, y + r * 0.5)}" ${ks(K, r * 0.05, P.luna)}/>`;
+    for (let sd = -1; sd <= 1; sd += 2) for (let k = 0; k < 3; k++) {
+      s += leaf(x + sd * r * 0.16, y - r * 0.92, r * (0.82 - k * 0.15), (sd < 0 ? PI : 0) - sd * (0.42 - k * 0.22), r * 0.1, K.fs(P.glow, 0.5));
+    }
+    return s + sunSym(x, y - r * 0.98, r * 0.26, K, 12);
+  },
+  chariot(x, y, r, K) {
+    const P = K.P;
+    let s = `<path d="M${P2(x - r * 0.82, y - r * 0.15)}Q${P2(x, y - r * 1.4)} ${P2(x + r * 0.82, y - r * 0.15)}L${P2(x + r * 0.66, y - r * 0.15)}Q${P2(x, y - r * 1.12)} ${P2(x - r * 0.66, y - r * 0.15)}Z" ${K.fs(mix(P.inner, P.luna, 0.25), 0.6)}/>`;
+    for (let i = 0; i < 5; i++) { const t = 0.15 + i * 0.175, bx = lerp(x - r * 0.74, x + r * 0.74, t), by = y - r * 0.15 - Math.sin(t * PI) * r * 0.58; s += sparkle(bx, by, r * 0.08, K); }
+    s += rect(x - r * 0.72, y - r * 0.15, r * 0.06, r * 0.3, K.fs(P.sol, 0.5)) + rect(x + r * 0.66, y - r * 0.15, r * 0.06, r * 0.3, K.fs(P.sol, 0.5));
+    s += rect(x - r * 0.68, y + r * 0.12, r * 1.36, r * 0.62, K.fs(mix(P.stone, P.sol, 0.3), 0.7));
+    s += leaf(x - r * 0.08, y + r * 0.42, r * 0.36, PI - 0.15, r * 0.07, K.fs(P.glow, 0.4)) + leaf(x + r * 0.08, y + r * 0.42, r * 0.36, 0.15, r * 0.07, K.fs(P.glow, 0.4)) + circ(x, y + r * 0.42, r * 0.1, K.fs(P.sol, 0.5));
+    [[-1, mix(P.inner, '#000000', 0.3)], [1, mix(P.luna, '#ffffff', 0.5)]].forEach(([sd, col]) => {
+      const sx = x + sd * r * 0.42, sy = y + r * 1.1;
+      s += `<path d="${ellD(sx, sy, r * 0.34, r * 0.13)}" ${K.fs(col, 0.6)}/>` + circ(sx + sd * r * 0.22, sy - r * 0.24, r * 0.13, K.fs(col, 0.6)) +
+        poly([[sx + sd * r * 0.08, sy - r * 0.14], [sx + sd * r * 0.22, sy - r * 0.42], [sx + sd * r * 0.36, sy - r * 0.14]], K.fs(col, 0.5));
+    });
+    return s;
+  },
+  strength(x, y, r, K) {
+    const P = K.P, mane = mix(P.sol, '#c4621d', 0.5), K2 = Object.assign({}, K, { p: 1 });
+    let s = `<path d="${lemD(x, y - r * 1.1, r * 0.48, r * 0.16)}" ${ks(K, r * 0.09, P.sol)}/>`;
+    s += sunRays(x, y + r * 0.2, r * 0.42, r * 0.92, 18, K2, K.fs(mane, 0.5));
+    s += circ(x - r * 0.3, y - r * 0.12, r * 0.12, K.fs(mix(P.sol, P.glow, 0.3), 0.5)) + circ(x + r * 0.3, y - r * 0.12, r * 0.12, K.fs(mix(P.sol, P.glow, 0.3), 0.5));
+    s += circ(x, y + r * 0.2, r * 0.46, K.fs(mix(P.sol, P.glow, 0.3), 0.8));
+    s += circ(x - r * 0.17, y + r * 0.1, r * 0.05, K.dot(P.line)) + circ(x + r * 0.17, y + r * 0.1, r * 0.05, K.dot(P.line));
+    s += poly([[x - r * 0.09, y + r * 0.26], [x + r * 0.09, y + r * 0.26], [x, y + r * 0.36]], K.dot(mix(P.line, mane, 0.4)));
+    s += `<path d="M${P2(x - r * 0.15, y + r * 0.45)}Q${P2(x, y + r * 0.53)} ${P2(x, y + r * 0.38)}Q${P2(x, y + r * 0.53)} ${P2(x + r * 0.15, y + r * 0.45)}" ${ks(K, r * 0.025, P.line)}/>`;
+    for (let i = 0; i < 5; i++) s += roseFlower(x - r * 0.6 + i * r * 0.3, y + r * 1.25, r * 0.12, K, red(K));
+    return s;
+  },
+  hermit(x, y, r, K) {
+    const P = K.P, metal = mix(P.stone, P.sol, 0.45);
+    let s = K.art ? '' : circ(x, y - r * 0.1, r * 0.95, `fill="${P.glow}" opacity=".16"`);
+    s += poly([[x - r * 1.0, y + r * 1.45], [x - r * 0.15, y + r * 0.95], [x + r * 0.4, y + r * 1.15], [x + r * 1.0, y + r * 1.45]], K.fs(P.luna, 0.6));
+    s += seg(x + r * 0.62, y - r * 0.55, x + r * 0.78, y + r * 1.2, ks(K, r * 0.07, wood(K)));
+    s += circ(x, y - r * 0.98, r * 0.11, K.st(0.6)) + poly([[x - r * 0.34, y - r * 0.62], [x, y - r * 0.88], [x + r * 0.34, y - r * 0.62]], K.fs(metal, 0.6));
+    s += rect(x - r * 0.38, y - r * 0.62, r * 0.76, r * 1.05, K.fs(P.glow, 0.7));
+    s += shatSym(x, y - r * 0.1, r * 0.26, K);
+    s += seg(x - r * 0.38, y - r * 0.1, x - r * 0.3, y - r * 0.1, K.st(0.4)) + seg(x - r * 0.13, y - r * 0.62, x - r * 0.13, y - r * 0.4, ks(K, r * 0.03, metal)) + seg(x + r * 0.13, y - r * 0.62, x + r * 0.13, y - r * 0.4, ks(K, r * 0.03, metal));
+    return s + poly([[x - r * 0.38, y + r * 0.43], [x + r * 0.38, y + r * 0.43], [x + r * 0.22, y + r * 0.62], [x - r * 0.22, y + r * 0.62]], K.fs(metal, 0.6));
+  },
+  wheel(x, y, r, K) {
+    const P = K.P, R = r * 0.95;
+    let s = circ(x, y, R, K.fs(mix(P.stone, P.sol, 0.3), 0.8)) + circ(x, y, R * 0.76, K.fs(mix(P.inner, P.luna, 0.12), 0.6)) + circ(x, y, R * 0.44, K.st(0.5));
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8, [x1, y1] = polar(x, y, R * 0.16, a), [x2, y2] = polar(x, y, R * 0.76, a); s += seg(x1, y1, x2, y2, ks(K, r * (i % 2 ? 0.025 : 0.05), P.sol)); }
+    ['T', 'A', 'R', 'O'].forEach((ch, i) => { const [lx, ly] = polar(x, y, R * 0.88, -PI / 2 + i * PI / 2); s += word(ch, lx, ly, R * 0.15, ks(K, r * 0.03, P.line)); });
+    for (let i = 0; i < 4; i++) { const [lx, ly] = polar(x, y, R * 0.88, -PI / 4 + i * PI / 2); s += circ(lx, ly, R * 0.04, K.dot(P.line)); }
+    for (let i = 0; i < 4; i++) { const [lx, ly] = polar(x, y, R * 0.6, -PI / 4 + i * PI / 2); s += circ(lx, ly, R * 0.06, K.fs(i % 2 ? P.luna : P.sol, 0.4)); }
+    s += circ(x, y, R * 0.16, K.fs(P.sol, 0.6));
+    const sy = y - R - r * 0.12;
+    return s + poly([[x - r * 0.3, sy + r * 0.12], [x + r * 0.3, sy + r * 0.12], [x + r * 0.18, sy - r * 0.08], [x - r * 0.18, sy - r * 0.08]], K.fs(P.luna, 0.5)) +
+      circ(x - r * 0.18, sy - r * 0.16, r * 0.1, K.fs(P.luna, 0.5)) + seg(x - r * 0.05, sy - r * 0.05, x + r * 0.05, sy - r * 0.42, ks(K, r * 0.03, P.luna));
+  },
+  justice(x, y, r, K) {
+    const P = K.P, by = y - r * 0.55;
+    let s = swordUp(x, y - r * 1.35, y + r * 1.1, r * 0.08, K);
+    s += rect(x - r * 0.82, by - r * 0.04, r * 1.64, r * 0.08, K.fs(P.sol, 0.6)) + circ(x, by, r * 0.1, K.fs(P.sol, 0.6));
+    [-1, 1].forEach(sd => {
+      const px = x + sd * r * 0.78, py = y + r * 0.12;
+      s += seg(px, by, px - r * 0.26, py, ks(K, r * 0.02, P.line)) + seg(px, by, px + r * 0.26, py, ks(K, r * 0.02, P.line));
+      s += `<path d="M${P2(px - r * 0.3, py)}A${f(r * 0.3)} ${f(r * 0.16)} 0 0 0 ${P2(px + r * 0.3, py)}Z" ${K.fs(P.sol, 0.6)}/>`;
+    });
+    return s;
+  },
+  hanged(x, y, r, K) {
+    const P = K.P, body = mix(P.luna, '#3a5fa8', 0.5), hose = red(K), skin = mix(P.glow, P.sol, 0.35);
+    let s = rect(x - r * 0.07, y - r * 1.2, r * 0.14, r * 2.6, K.fs(wood(K), 0.5)) + rect(x - r * 0.82, y - r * 1.32, r * 1.64, r * 0.16, K.fs(wood(K), 0.6));
+    s += leaf(x - r * 0.75, y - r * 1.3, r * 0.22, -PI / 2 - 0.5, r * 0.06, K.fs(green(K), 0.4)) + leaf(x + r * 0.72, y - r * 1.3, r * 0.22, -PI / 2 + 0.5, r * 0.06, K.fs(green(K), 0.4));
+    s += `<path d="M${P2(x, y - r * 1.16)}L${P2(x, y - r * 0.32)}M${P2(x, y - r * 0.4)}L${P2(x + r * 0.34, y - r * 0.66)}L${P2(x - r * 0.04, y - r * 0.9)}" ${ks(K, r * 0.12, hose)}/>`;
+    s += `<path d="M${P2(x - r * 0.1, y + r * 0.34)}L${P2(x - r * 0.32, y + r * 0.06)}L${P2(x, y - r * 0.12)}L${P2(x + r * 0.32, y + r * 0.06)}L${P2(x + r * 0.1, y + r * 0.34)}" ${ks(K, r * 0.09, body)}/>`;
+    s += rect(x - r * 0.16, y - r * 0.36, r * 0.32, r * 0.74, K.fs(body, 0.6), r * 0.08);
+    s += K.art ? circ(x, y + r * 0.62, r * 0.3, K.st(0.5)) : circ(x, y + r * 0.62, r * 0.3, `fill="${P.glow}" opacity=".55"`);
+    return s + circ(x, y + r * 0.6, r * 0.16, K.fs(skin, 0.6));
+  },
+  death(x, y, r, K) {
+    const P = K.P, flag = mix(P.inner, '#000000', 0.5);
+    let s = rect(x - r * 0.86, y - r * 1.38, r * 0.08, r * 2.1, K.fs(mix(P.stone, P.line, 0.3), 0.5));
+    s += `<path d="M${P2(x - r * 0.78, y - r * 1.28)}L${P2(x + r * 0.9, y - r * 1.2)}Q${P2(x + r * 0.78, y - r * 0.6)} ${P2(x + r * 0.92, y - r * 0.02)}Q${P2(x + r * 0.1, y + r * 0.22)} ${P2(x - r * 0.78, y - r * 0.05)}Z" ${K.fs(flag, 0.8)}/>`;
+    s += roseFlower(x + r * 0.06, y - r * 0.6, r * 0.4, K, P.glow);
+    const hy = y + r * 1.32;
+    s += sunRays(x, hy, r * 0.24, r * 0.5, 12, K, K.fs(P.sol, 0.4)) + circ(x, hy, r * 0.25, K.fs(P.sol, 0.6));
+    [-1, 1].forEach(sd => { s += rect(x + sd * r * 0.42 - r * 0.1, y + r * 0.6, r * 0.2, hy - y - r * 0.6, K.fs(mix(P.stone, P.luna, 0.3), 0.5)); });
+    return s + rect(x - r * 0.95, hy, r * 1.9, r * 0.14, K.fs(mix(P.stone, P.inner, 0.3), 0.5));
+  },
+  temperance(x, y, r, K) {
+    const P = K.P, water = mix(P.luna, P.glow, 0.4);
+    let s = rect(x - r * 0.22, y - r * 1.32, r * 0.44, r * 0.44, K.fs(P.glow, 0.6)) + poly([[x - r * 0.16, y - r * 0.94], [x + r * 0.16, y - r * 0.94], [x, y - r * 1.24]], K.fs(P.sol, 0.5));
+    s += `<path d="${ellD(x, y + r * 1.25, r * 0.9, r * 0.16)}" ${K.fs(mix(P.inner, P.luna, 0.35), 0.5)}/>`;
+    s += `<path d="M${P2(x - r * 0.14, y - r * 0.2)}Q${P2(x + r * 0.34, y - r * 0.16)} ${P2(x + r * 0.38, y + r * 0.46)}" ${ks(K, r * 0.08, water)}/>`;
+    s += `<g transform="rotate(40 ${P2(x - r * 0.45, y - r * 0.15)})">${chalice(x - r * 0.45, y - r * 0.15, r * 0.4, K, P.sol)}</g>`;
+    return s + chalice(x + r * 0.38, y + r * 0.72, r * 0.4, K, P.luna);
+  },
+  devil(x, y, r, K) {
+    const P = K.P, rd = mix(P.sol, '#a3262a', 0.62), chain = mix(P.luna, P.stone, 0.3);
+    let s = `<path d="M${P2(x - r * 0.3, y - r * 0.85)}Q${P2(x - r * 0.65, y - r * 1.1)} ${P2(x - r * 0.55, y - r * 1.4)}M${P2(x + r * 0.3, y - r * 0.85)}Q${P2(x + r * 0.65, y - r * 1.1)} ${P2(x + r * 0.55, y - r * 1.4)}" ${ks(K, r * 0.08, P.luna)}/>`;
+    s += circ(x, y - r * 0.32, r * 0.62, K.fs(mix(P.inner, P.stone, 0.4), 0.6)) + `<path d="${pentD(x, y - r * 0.32, r * 0.58, PI / 2)}" ${K.fs(rd, 0.7)}/>`;
+    s += rect(x - r * 0.45, y + r * 0.95, r * 0.9, r * 0.42, K.fs(mix(P.inner, '#000000', 0.4), 0.6));
+    [[-0.56, 1], [-0.28, 0], [0, 1], [0.28, 0], [0.56, 1]].forEach(([u, wide]) => {
+      s += `<path d="${ellD(x + u * r, y + r * 0.7, wide ? r * 0.18 : r * 0.06, r * 0.1)}" ${ks(K, r * 0.05, chain)}/>`;
+    });
+    return s;
+  },
+  tower(x, y, r, K) {
+    const P = K.P, tw = mix(P.stone, P.luna, 0.35);
+    let s = poly([[x - r * 0.95, y + r * 1.42], [x - r * 0.4, y + r * 0.95], [x + r * 0.4, y + r * 1.02], [x + r * 0.95, y + r * 1.42]], K.fs(mix(P.stone, P.inner, 0.35), 0.6));
+    s += poly([[x - r * 0.32, y + r * 1.05], [x + r * 0.32, y + r * 1.05], [x + r * 0.26, y - r * 0.5], [x - r * 0.26, y - r * 0.5]], K.fs(tw, 0.7));
+    for (let i = 0; i < 3; i++) s += rect(x - r * 0.26 + i * r * 0.2, y - r * 0.64, r * 0.12, r * 0.14, K.fs(tw, 0.5));
+    [[-0.05, -0.25], [-0.15, 0.2], [0.05, 0.55]].forEach(([u, v]) => { s += rect(x + u * r, y + v * r, r * 0.11, r * 0.18, K.fs(mix(P.sol, '#e4572e', 0.4), 0.5)); });
+    s += `<g transform="rotate(28 ${P2(x + r * 0.5, y - r * 0.9)})">` + poly([[x + r * 0.3, y - r * 0.82], [x + r * 0.7, y - r * 0.82], [x + r * 0.72, y - r * 1.04], [x + r * 0.6, y - r * 0.92], [x + r * 0.5, y - r * 1.08], [x + r * 0.4, y - r * 0.92], [x + r * 0.28, y - r * 1.04]], K.fs(P.sol, 0.6)) + '</g>';
+    s += poly([[x - r * 0.95, y - r * 1.42], [x - r * 0.42, y - r * 1.05], [x - r * 0.54, y - r * 1.0], [x - r * 0.1, y - r * 0.6], [x - r * 0.36, y - r * 0.94], [x - r * 0.24, y - r * 0.98], [x - r * 0.78, y - r * 1.4]], K.fs(P.glow, 0.5));
+    [[-0.6, -0.2], [0.62, -0.35], [-0.72, 0.5], [0.7, 0.4], [0.5, 0.85]].forEach(([u, v]) => { s += flame(x + u * r, y + v * r, r * 0.05, r * 0.16, K.fs(P.sol, 0.4)); });
+    return s;
+  },
+  starcard(x, y, r, K) {
+    const P = K.P, cy = y - r * 0.45;
+    const big = Array.from({ length: 16 }, (_, i) => polar(x, cy, i % 2 ? r * 0.2 : (i % 4 ? r * 0.42 : r * 0.62), -PI / 2 + i * TAU / 16));
+    let s = poly(big, K.fs(P.sol, 0.7));
+    for (let i = 0; i < 7; i++) {
+      const [px, py] = polar(x, cy, r * 0.86, PI * 0.95 + i * PI * 1.1 / 6), sm = Array.from({ length: 16 }, (_, k) => polar(px, py, k % 2 ? r * 0.04 : r * 0.11, -PI / 2 + k * TAU / 16));
+      s += poly(sm, K.fs(P.glow, 0.35));
+    }
+    s += `<path d="${ellD(x + r * 0.2, y + r * 1.1, r * 0.75, r * 0.2)}" ${K.fs(mix(P.inner, P.luna, 0.35), 0.5)}/>`;
+    s += `<path d="M${P2(x - r * 0.35, y + r * 0.5)}Q${P2(x - r * 0.1, y + r * 0.55)} ${P2(x + r * 0.05, y + r * 1.0)}" ${ks(K, r * 0.06, mix(P.luna, P.glow, 0.4))}/>`;
+    return s + `<g transform="rotate(-50 ${P2(x - r * 0.45, y + r * 0.45)})">${chalice(x - r * 0.45, y + r * 0.45, r * 0.26, K, mix(P.sol, '#d98a3a', 0.4))}</g>`;
+  },
+  mooncard(x, y, r, K) {
+    const P = K.P, my = y - r * 0.68, tw = mix(P.stone, P.luna, 0.3), K2 = Object.assign({}, K, { p: 0.5 });
+    let s = `<path d="M${P2(x + r * 0.05, y + r * 1.45)}C${P2(x - r * 0.45, y + r * 1.1)} ${P2(x + r * 0.35, y + r * 0.8)} ${P2(x - r * 0.02, y + r * 0.5)}S${P2(x + r * 0.05, y + r * 0.2)} ${P2(x, y + r * 0.1)}" ${ks(K, r * 0.08, mix(P.sol, P.stone, 0.4))}/>`;
+    [-1, 1].forEach(sd => {
+      const tx = x + sd * r * 0.62;
+      s += rect(tx - r * 0.16, y, r * 0.32, r * 1.0, K.fs(tw, 0.6)) + poly([[tx - r * 0.2, y], [tx + r * 0.2, y], [tx, y - r * 0.26]], K.fs(tw, 0.6)) + rect(tx - r * 0.04, y + r * 0.2, r * 0.08, r * 0.16, K.dot(P.inner));
+    });
+    s += `<path d="${ellD(x, y + r * 1.32, r * 0.55, r * 0.12)}" ${K.fs(mix(P.inner, P.luna, 0.35), 0.5)}/>`;
+    s += sunRays(x, my, r * 0.3, r * 0.56, 16, K2, K.fs(mix(P.sol, P.luna, 0.5), 0.4)) + circ(x, my, r * 0.31, K.fs(mix(P.sol, P.luna, 0.5), 0.6));
+    s += crescent(x, my, r * 0.27, r * 0.12, 0, r * 0.24, K.fs(P.luna, 0.5));
+    [[-0.22, -0.05], [0.04, 0.06], [0.26, -0.08]].forEach(([u, v]) => { s += flame(x + u * r, y + v * r, r * 0.05, r * 0.14, K.fs(P.sol, 0.4)); });
+    return s;
+  },
+  suncard(x, y, r, K) {
+    const P = K.P, cy = y - r * 0.4, K2 = Object.assign({}, K, { p: 0.5 });
+    let s = sunRays(x, cy, r * 0.42, r * 0.92, 16, K2, K.fs(P.sol, 0.5)) + circ(x, cy, r * 0.44, K.fs(P.sol, 0.8)) + circ(x, cy, r * 0.32, K.st(0.5));
+    s += rect(x - r * 0.98, y + r * 0.78, r * 1.96, r * 0.5, K.fs(mix(P.stone, P.sol, 0.25), 0.6));
+    s += seg(x - r * 0.98, y + r * 1.03, x + r * 0.98, y + r * 1.03, K.st(0.4));
+    for (let i = 0; i < 4; i++) s += seg(x - r * 0.75 + i * r * 0.5, y + r * 0.78, x - r * 0.75 + i * r * 0.5, y + r * 1.03, K.st(0.4)) + seg(x - r * 0.5 + i * r * 0.5, y + r * 1.03, x - r * 0.5 + i * r * 0.5, y + r * 1.28, K.st(0.4));
+    [-0.6, 0, 0.6].forEach(u => {
+      const fx = x + u * r, fy = y + r * 0.55;
+      s += seg(fx, fy, fx, y + r * 0.78, ks(K, r * 0.04, green(K))) + lotusRing(fx, fy, r * 0.06, r * 0.2, 10, K, P.sol, 0, 0.35) + circ(fx, fy, r * 0.08, K.fs(mix(P.inner, '#5a3416', 0.4), 0.4));
+    });
+    return s;
+  },
+  judgement(x, y, r, K) {
+    const P = K.P, m = [x - r * 0.92, y - r * 1.12], b = [x + r * 0.6, y - r * 0.2];
+    const dx = b[0] - m[0], dy = b[1] - m[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    const at = (t, hw, sd) => [m[0] + ux * L * t + nx * hw * sd, m[1] + uy * L * t + ny * hw * sd];
+    const prof = [[0, 0.04], [0.72, 0.04], [0.88, 0.1], [1, 0.25]];
+    const ptsT = prof.map(([t, w]) => at(t, w * r, 1)).concat(prof.slice().reverse().map(([t, w]) => at(t, w * r, -1)));
+    const p1 = at(0.32, 0, 0), p2 = at(0.62, 0, 0);
+    let s = poly([p1, p2, [p2[0], p2[1] + r * 0.6], [p1[0], p1[1] + r * 0.6]], K.fs(P.glow, 0.6));
+    const fc = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 + r * 0.3];
+    s += `<path d="M${P2(fc[0], fc[1] - r * 0.2)}L${P2(fc[0], fc[1] + r * 0.2)}M${P2(fc[0] - r * 0.17, fc[1])}L${P2(fc[0] + r * 0.17, fc[1])}" ${ks(K, r * 0.07, red(K))}/>`;
+    s += poly(ptsT, K.fs(P.sol, 0.6));
+    s += rect(x - r * 1.0, y + r * 1.22, r * 2.0, r * 0.2, K.fs(mix(P.inner, P.luna, 0.35), 0.4));
+    [-0.55, 0, 0.55].forEach(u => {
+      const cx = x + u * r, base = y + r * 1.22;
+      s += rect(cx - r * 0.22, base - r * 0.12, r * 0.44, r * 0.14, K.fs(mix(P.inner, P.stone, 0.4), 0.4));
+      s += `<path d="M${P2(cx, base - r * 0.12)}L${P2(cx, base - r * 0.42)}M${P2(cx - r * 0.17, base - r * 0.68)}L${P2(cx, base - r * 0.36)}L${P2(cx + r * 0.17, base - r * 0.68)}" ${ks(K, r * 0.06, mix(P.luna, P.glow, 0.4))}/>`;
+      s += circ(cx, base - r * 0.56, r * 0.08, K.fs(mix(P.glow, P.luna, 0.4), 0.4));
+    });
+    return s;
+  },
+  world(x, y, r, K) {
+    const P = K.P, g = green(K), rx = r * 0.62, ry = r * 1.08;
+    let s = `<path d="${ellD(x, y, rx, ry)}" ${ks(K, r * 0.05, g)}/>`;
+    for (let i = 0; i < 30; i++) {
+      const t = i / 30 * TAU, px = x + rx * Math.cos(t), py = y + ry * Math.sin(t), ta = Math.atan2(ry * Math.cos(t), -rx * Math.sin(t));
+      s += leaf(px, py, r * 0.2, ta + (i % 2 ? 0.55 : -0.55), r * 0.05, K.fs(g, 0.35));
+    }
+    [-1, 1].forEach(sd => { s += `<path d="${lemD(x, y + sd * ry, r * 0.2, r * 0.08)}" ${ks(K, r * 0.05, red(K))}/>`; });
+    const sc = mix(P.luna, '#7b4fa0', 0.35);
+    s += `<path d="M${P2(x, y - r * 0.3)}Q${P2(x + r * 0.24, y + r * 0.05)} ${P2(x + r * 0.16, y + r * 0.3)}L${P2(x - r * 0.16, y + r * 0.3)}Q${P2(x - r * 0.24, y + r * 0.05)} ${P2(x, y - r * 0.3)}Z" ${K.fs(sc, 0.5)}/>`;
+    s += `<path d="M${P2(x - r * 0.05, y + r * 0.3)}L${P2(x - r * 0.05, y + r * 0.72)}M${P2(x + r * 0.06, y + r * 0.3)}L${P2(x + r * 0.2, y + r * 0.5)}L${P2(x - r * 0.02, y + r * 0.56)}" ${ks(K, r * 0.06, mix(P.glow, P.sol, 0.35))}/>`;
+    s += seg(x - r * 0.08, y - r * 0.15, x - r * 0.3, y - r * 0.02, ks(K, r * 0.04, mix(P.glow, P.sol, 0.35))) + seg(x + r * 0.08, y - r * 0.15, x + r * 0.3, y - r * 0.24, ks(K, r * 0.04, mix(P.glow, P.sol, 0.35)));
+    s += seg(x - r * 0.3, y - r * 0.2, x - r * 0.3, y + r * 0.14, ks(K, r * 0.035, P.sol)) + seg(x + r * 0.3, y - r * 0.42, x + r * 0.3, y - r * 0.08, ks(K, r * 0.035, P.sol));
+    s += circ(x, y - r * 0.4, r * 0.1, K.fs(mix(P.glow, P.sol, 0.35), 0.5));
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([u, v]) => { s += sparkle(x + u * r * 0.86, y + v * r * 1.32, r * 0.12, K); });
+    return s;
+  }
+};
+
+/* A Major Arcana card: a stone tablet with the numeral at the top and the emblem in a dark panel. */
+function cardSym(kind, x, y, r, K) {
+  const P = K.P, h = r * 1.96, w = h * 0.62, x0 = x - w / 2, y0 = y - h / 2, band = h * 0.14, pad = w * 0.07;
+  const num = (T.SYM && T.SYM[kind] ? T.SYM[kind].num : 0) | 0;
+  let s = rect(x0, y0, w, h, K.fs(mix(P.stone, P.sol, 0.18), 1), w * 0.07);
+  const ph = h - band - pad, pw = w - pad * 2;
+  s += rect(x0 + pad, y0 + band, pw, ph, K.fs(mix(P.inner, P.stone, 0.4), 0.6), w * 0.03);
+  s += word(T.ROMAN ? T.ROMAN[num] : String(num), x, y0 + band * 0.52, band * 0.52, ks(K, Math.max(K.lw * 0.6, band * 0.09), P.line));
+  const ex = x, ey = y0 + band + ph / 2, re = pw / 2 * 0.86;
+  return s + ARCANA[kind](ex, ey, re, K);
+}
+
+/* Suits and emblems, drawn plain inside radius r like the other symbols. */
+const PLAIN = {
+  wands(x, y, r, K) {
+    let s = circ(x, y, r, K.st(0.6)) + `<g transform="rotate(18 ${P2(x, y)})">`;
+    s += rect(x - r * 0.08, y - r * 0.82, r * 0.16, r * 1.66, K.fs(wood(K), 0.7), r * 0.06) + circ(x, y - r * 0.82, r * 0.1, K.fs(wood(K), 0.6));
+    [-0.55, -0.3, -0.05, 0.2, 0.45].forEach((v, i) => {
+      const sd = i % 2 ? 1 : -1;
+      s += leaf(x + sd * r * 0.07, y + v * r, r * 0.3, sd > 0 ? -PI / 4 : -3 * PI / 4, r * 0.08, K.fs(green(K), 0.5));
+    });
+    return s + flame(x, y - r * 0.9, r * 0.07, r * 0.2, K.fs(K.P.sol, 0.4)) + '</g>';
+  },
+  cups(x, y, r, K) {
+    const P = K.P, water = mix(P.luna, P.glow, 0.4);
+    let s = circ(x, y, r, K.st(0.6));
+    [-1, 1].forEach(sd => {
+      s += `<path d="M${P2(x + sd * r * 0.3, y - r * 0.42)}Q${P2(x + sd * r * 0.78, y - r * 0.5)} ${P2(x + sd * r * 0.72, y + r * 0.45)}" ${ks(K, r * 0.04, water)}/>`;
+      s += `<path d="M${P2(x + sd * r * 0.18, y - r * 0.42)}Q${P2(x + sd * r * 0.6, y - r * 0.3)} ${P2(x + sd * r * 0.56, y + r * 0.6)}" ${ks(K, r * 0.03, water)}/>`;
+    });
+    s += chalice(x, y + r * 0.08, r * 0.78, K, P.sol);
+    return s + flame(x, y - r * 0.6, r * 0.06, r * 0.18, K.fs(water, 0.4)) + circ(x, y - r * 0.78, r * 0.07, K.fs(P.glow, 0.4));
+  },
+  swords(x, y, r, K) {
+    const P = K.P, cy = y - r * 0.5;
+    let s = circ(x, y, r, K.st(0.6)) + swordUp(x, y - r * 0.95, y + r * 0.86, r * 0.075, K);
+    s += `<path d="M${P2(x - r * 0.62, cy - r * 0.02)}Q${P2(x - r * 0.75, cy + r * 0.4)} ${P2(x - r * 0.48, cy + r * 0.6)}M${P2(x + r * 0.62, cy - r * 0.02)}Q${P2(x + r * 0.75, cy + r * 0.4)} ${P2(x + r * 0.48, cy + r * 0.6)}" ${ks(K, r * 0.03, green(K))}/>`;
+    for (let i = 0; i < 4; i++) { s += leaf(x - r * 0.66 + i * 0.02 * r, cy + r * (0.1 + i * 0.13), r * 0.14, PI * 0.85, r * 0.04, K.fs(green(K), 0.3)) + leaf(x + r * 0.66 - i * 0.02 * r, cy + r * (0.1 + i * 0.13), r * 0.14, PI * 0.15, r * 0.04, K.fs(green(K), 0.3)); }
+    s += poly([[x - r * 0.3, cy + r * 0.06], [x + r * 0.3, cy + r * 0.06], [x + r * 0.36, cy - r * 0.2], [x + r * 0.18, cy - r * 0.08], [x, cy - r * 0.26], [x - r * 0.18, cy - r * 0.08], [x - r * 0.36, cy - r * 0.2]], K.fs(P.sol, 0.6));
+    return s;
+  },
+  pentacles(x, y, r, K) {
+    const P = K.P;
+    return circ(x, y, r * 0.95, K.fs(P.sol, 1)) + circ(x, y, r * 0.8, K.fs(mix(P.sol, P.glow, 0.3), 0.6)) +
+      `<path d="${pentD(x, y, r * 0.76)}" ${ks(K, r * 0.06, mix(P.line, P.inner, 0.3))}/>` + circ(x, y, r * 0.06, K.dot(P.line));
+  },
+  lemniscate(x, y, r, K) {
+    const d = lemD(x, y, r * 0.92, r * 0.42);
+    return circ(x, y, r, K.st(0.5)) + `<path d="${d}" ${ks(K, r * 0.17, K.P.line)}/>` +
+      `<path d="${d}" fill="none" stroke="${K.art ? K.paper : K.P.sol}" stroke-width="${f(r * 0.1)}"/>` + circ(x, y, r * 0.07, K.dot(K.P.line));
+  },
+  pomegranate(x, y, r, K) {
+    const P = K.P, rd = red(K), cy = y + r * 0.12;
+    let s = leaf(x + r * 0.1, y - r * 0.6, r * 0.5, -0.5, r * 0.14, K.fs(green(K), 0.5));
+    s += circ(x, cy, r * 0.76, K.fs(rd, 0.9));
+    s += poly([[x - r * 0.22, cy - r * 0.66], [x - r * 0.26, cy - r * 0.95], [x - r * 0.1, cy - r * 0.8], [x, cy - r * 0.98], [x + r * 0.1, cy - r * 0.8], [x + r * 0.26, cy - r * 0.95], [x + r * 0.22, cy - r * 0.66]], K.fs(mix(rd, P.inner, 0.25), 0.6));
+    const lens = `M${P2(x + r * 0.08, cy - r * 0.48)}Q${P2(x + r * 0.62, cy + r * 0.05)} ${P2(x + r * 0.08, cy + r * 0.6)}Q${P2(x - r * 0.38, cy + r * 0.05)} ${P2(x + r * 0.08, cy - r * 0.48)}Z`;
+    s += `<path d="${lens}" ${K.fs(mix(P.glow, rd, 0.35), 0.6)}/>`;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 2 + (j % 2); i++) {
+      const sx = x + r * 0.08 + (i - (1 + (j % 2)) / 2 + 0.5) * r * 0.16, sy = cy - r * 0.3 + j * r * 0.17;
+      s += circ(sx, sy, r * 0.055, K.fs(rd, 0.3));
+    }
+    return s;
+  },
+  rose(x, y, r, K) {
+    const g = green(K);
+    let s = `<path d="M${P2(x, y + r * 0.2)}Q${P2(x - r * 0.1, y + r * 0.6)} ${P2(x + r * 0.05, y + r * 0.98)}" ${ks(K, r * 0.06, g)}/>`;
+    s += leaf(x - r * 0.04, y + r * 0.55, r * 0.42, PI + 0.4, r * 0.13, K.fs(g, 0.5)) + leaf(x + r * 0.01, y + r * 0.7, r * 0.38, -0.35, r * 0.12, K.fs(g, 0.5));
+    return s + roseFlower(x, y - r * 0.2, r * 0.62, K, red(K));
+  },
+  lily(x, y, r, K) {
+    const g = green(K);
+    return `<path d="M${P2(x, y + r * 0.1)}L${P2(x, y + r * 0.98)}" ${ks(K, r * 0.05, g)}/>` + leaf(x, y + r * 0.72, r * 0.4, PI + 0.6, r * 0.09, K.fs(g, 0.5)) +
+      leaf(x, y + r * 0.6, r * 0.4, -0.6, r * 0.09, K.fs(g, 0.5)) + lilyFlower(x, y - r * 0.18, r * 0.74, K);
+  },
+  ankh(x, y, r, K) {
+    const P = K.P, at = K.fs(P.sol, 0.9);
+    return poly([[x - r * 0.1, y - r * 0.02], [x + r * 0.1, y - r * 0.02], [x + r * 0.2, y + r * 0.95], [x - r * 0.2, y + r * 0.95]], at) +
+      poly([[x - r * 0.66, y - r * 0.16], [x - r * 0.1, y - r * 0.1], [x + r * 0.1, y - r * 0.1], [x + r * 0.66, y - r * 0.16], [x + r * 0.66, y + r * 0.1], [x + r * 0.1, y + r * 0.04], [x - r * 0.1, y + r * 0.04], [x - r * 0.66, y + r * 0.1]], at) +
+      `<path d="${ellD(x, y - r * 0.52, r * 0.32, r * 0.42)}${ellD(x, y - r * 0.5, r * 0.17, r * 0.27)}" fill-rule="evenodd" ${at}/>`;
+  }
+};
+
+/* B and J for Boaz and Jachin, and the small pomegranate of the borders. */
+function pomSmall(x, y, r, K, fill) {
+  return circ(x, y, r, K.fs(fill, 0.5)) + poly([[x - r * 0.4, y - r * 0.78], [x - r * 0.42, y - r * 1.3], [x - r * 0.14, y - r * 1.02], [x, y - r * 1.36], [x + r * 0.14, y - r * 1.02], [x + r * 0.42, y - r * 1.3], [x + r * 0.4, y - r * 0.78]], K.fs(fill, 0.4));
+}
+
+/* ---------- zodiac signs, the moon's nodes and the planets ---------- */
+/* Glyphs in a unit box (about -0.7 to 0.7), drawn by uglyph at any size. */
+const uring = (x, y, R) => `M${x + R} ${y}A${R} ${R} 0 1 1 ${x - R} ${y}A${R} ${R} 0 1 1 ${x + R} ${y}`;
+const ZOD = {
+  aries: 'M0 .66V-.18C0-.66-.62-.72-.64-.3C-.65-.06-.5.04-.36.04M0-.18C0-.66.62-.72.64-.3C.65-.06.5.04.36.04',
+  taurus: 'M-.62-.6Q0 .46.62-.6' + uring(0, 0.27, 0.34),
+  gemini: 'M-.27-.5V.5M.27-.5V.5M-.6-.64Q0-.42.6-.64M-.6.64Q0 .42.6.64',
+  cancer: uring(-0.3, -0.2, 0.17) + 'M-.3-.37C.05-.62.5-.55.66-.22' + uring(0.3, 0.2, 0.17) + 'M.3.37C-.05.62-.5.55-.66.22',
+  leo: uring(-0.36, 0.22, 0.2) + 'M-.18.14C-.32-.32-.1-.66.2-.62C.56-.57.52-.2.28.12C.1.36.18.62.42.62C.54.62.62.54.66.44',
+  virgo: 'M-.66-.46Q-.5-.58-.46-.32V.52M-.46-.3Q-.34-.58-.18-.46Q-.1-.4-.1-.24V.52M-.1-.28Q.04-.58.2-.46Q.28-.4.28-.22V.3Q.28.58.06.66M.28.06C.5-.16.74.06.52.3C.4.44.26.56.16.7',
+  libra: 'M-.66.44H.66M-.66.14H-.26C-.42-.08-.34-.5 0-.5C.34-.5.42-.08.26.14H.66',
+  scorpio: 'M-.66-.46Q-.5-.58-.46-.32V.44M-.46-.3Q-.34-.58-.18-.46Q-.1-.4-.1-.24V.44M-.1-.28Q.04-.58.2-.46Q.28-.4.28-.22V.36Q.28.54.46.54H.66M.5.38L.68.54L.5.7',
+  sagittarius: 'M-.58.58L.58-.58M.06-.58H.58V-.06M-.44-.04L.04.44',
+  capricorn: 'M-.68-.48Q-.54-.6-.46-.36L-.24.46L.02-.42C.08-.62.3-.62.32-.36V.3C.32.6.66.6.66.3C.66.06.4 0 .32.2C.24.42.2.62-.02.68',
+  aquarius: 'M-.66-.12L-.4-.34L-.14-.12L.12-.34L.38-.12L.64-.34M-.66.3L-.4.08L-.14.3L.12.08L.38.3L.64.08',
+  pisces: 'M-.54-.62Q-.12 0-.54.62M.54-.62Q.12 0 .54.62M-.42 0H.42',
+  rahu: 'M-.3.4C-.72.1-.62-.6 0-.6C.62-.6.72.1.3.4' + uring(-0.4, 0.5, 0.13) + uring(0.4, 0.5, 0.13),
+  ketu: 'M-.3-.4C-.72-.1-.62.6 0 .6C.62.6.72-.1.3-.4' + uring(-0.4, -0.5, 0.13) + uring(0.4, -0.5, 0.13)
+};
+const ZOD_ORDER = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
+/* The seven planets in the order of the days of the week, as unit glyphs. */
+const MOON_D = 'M.18-.6A.64 .64 0 1 0 .18 .6A.7 .7 0 0 1 .18-.6Z';
+const unitOf = fn => { const d = fn(0, 0, 100); return { d, s: 0.01 }; };
+const PLANETS = [
+  { d: ALCH.gold(0, 0, 100) + 'M8 0A8 8 0 1 1-8 0A8 8 0 1 1 8 0', s: 0.01 }, { d: MOON_D, s: 1 }, unitOf(ALCH.iron),
+  unitOf(ALCH.mercury), unitOf(ALCH.tin), unitOf(ALCH.copper), unitOf(ALCH.lead)];
+/* A unit glyph at x, y, scaled by s: gold with a dark edge, or hollow in line art. */
+function uglyph(d, x, y, s, w, K, col, u = 1) {
+  const edge = K.lw * 1.4, k = s * u, tf = `transform="translate(${P2(x, y)}) scale(${k.toFixed(4)})"`;
+  return `<path d="${d}" ${tf} fill="none" stroke="${K.P.line}" stroke-width="${((w + edge) / k).toFixed(4)}"/>` +
+    `<path d="${d}" ${tf} fill="none" stroke="${K.art ? K.paper : col || K.metal}" stroke-width="${(Math.max(0.5, w - (K.art ? edge : 0)) / k).toFixed(4)}"/>`;
+}
+/* A plain single stroke, for small marks in rings and bands. */
+const ustroke = (d, x, y, k, w, col, extra = '') =>
+  `<path d="${d}" transform="translate(${P2(x, y)}) scale(${k.toFixed(4)})" fill="none" stroke="${col}" stroke-width="${(w / k).toFixed(4)}"${extra}/>`;
+const signCol = (kind, K) => ELEMENT_COL[(T.SYM && T.SYM[kind] && T.SYM[kind].el[0]) || 'fire'](K);
+function zodSym(kind, x, y, r, K) {
+  const col = kind === 'rahu' || kind === 'ketu' ? mix(K.metal, K.P.luna, 0.4) : signCol(kind, K);
+  return medal(x, y, r, K) + uglyph(ZOD[kind], x, y, r, r * 0.085, K, col);
+}
+
+/* ---------- more stars ---------- */
+const fixedStar = n => (x, y, r, K) => circ(x, y, r, K.st(0.8)) + `<path d="${starPath(x, y, r * 0.92, n, STAR_K[n])}" ${K.fs(K.metal, 1)}/>` +
+  (n === 7 ? Array.from({ length: 7 }, (_, i) => { const [px, py] = polar(x, y, r * 0.92, -PI / 2 + i * TAU / 7); return circ(px, py, r * 0.06, K.fs(i % 2 ? K.P.luna : K.P.sol, 0.5)); }).join('') : '') +
+  circ(x, y, r * 0.08, K.dot(K.P.line));
+function ishtarSym(x, y, r, K) {
+  let s = circ(x, y, r, K.fs(mix(K.P.inner, K.metal, 0.1), 0.8));
+  for (let i = 0; i < 8; i++) {
+    const a = -PI / 2 + i * TAU / 8;
+    s += i % 2 ? wavyRay(x, y, r * 0.2, r * 0.9, a, r * 0.07, K.fs(K.P.luna, 0.6)) : straightRay(x, y, r * 0.2, r * 0.9, a, r * 0.13, K.fs(K.P.sol, 0.6));
+  }
+  return s + circ(x, y, r * 0.22, K.fs(K.metal, 0.8)) + circ(x, y, r * 0.07, K.dot(K.P.line));
+}
+function compassSym(x, y, r, K) {
+  let s = circ(x, y, r * 0.66, K.st(0.5)) + circ(x, y, r * 0.6, K.st(0.35));
+  [1, 0].forEach(long => {
+    for (let i = long ? 0 : 1; i < 8; i += 2) {
+      const a = -PI / 2 + i * PI / 4, L = long ? r * 0.96 : r * 0.58, w = long ? r * 0.15 : r * 0.1;
+      const tip = polar(x, y, L, a), lft = polar(x, y, w, a - PI / 4), rgt = polar(x, y, w, a + PI / 4);
+      s += poly([[x, y], tip, lft], K.fs(long ? K.P.sol : mix(K.P.sol, K.P.luna, 0.5), 0.6)) +
+        poly([[x, y], tip, rgt], K.fs(long ? mix(K.P.inner, K.P.sol, 0.35) : mix(K.P.inner, K.P.luna, 0.4), 0.6));
+    }
+  });
+  return s + circ(x, y, r * 0.07, K.fs(K.P.glow, 0.6)) + `<path d="${starPath(x, y - r * 0.96, r * 0.1, 5, 2)}" ${K.fs(K.P.glow, 0.4)}/>`;
+}
+
+/* ---------- colour ---------- */
+/* A style context recoloured for one symbol, or for the rays, rings or band. */
+function tintK(K, t, lines) {
+  const col = T.tintHex ? T.tintHex(t) : null;
+  if (!col) return K;
+  const P = Object.assign({}, K.P, { sol: col, luna: mix(col, '#ffffff', 0.3), glow: mix(col, '#ffffff', 0.65), star: col });
+  if (lines || K.art) P.line = K.art ? col : mix(col, P.line, 0.3);
+  const K2 = makeK(P, { art: K.art, lw: K.lw, p: K.p, n: K.n, sunLeft: K.sunLeft, paper: K.paper });
+  K2.metal = col;
+  return K2;
+}
+
 function sym(kind, x, y, r, K) {
-  if (kind && kind.startsWith('my')) return mySym(kind, x, y, r, K);
+  if (!kind) return '';
+  if (kind.startsWith('my')) return mySym(kind, x, y, r, K);
+  if (ARCANA[kind]) return cardSym(kind, x, y, r, K);
+  if (PLAIN[kind]) return PLAIN[kind](x, y, r, K);
+  if (ZOD[kind]) return zodSym(kind, x, y, r, K);
   switch (kind) {
     case 'sun': return sunSym(x, y, r, K);
     case 'moon': return moonSym(x, y, r, K);
@@ -762,6 +1280,10 @@ function sym(kind, x, y, r, K) {
     case 'tin': case 'lead': case 'antimony': case 'monas': return alchSym(kind)(x, y, r, K);
     case 'caduceus': return caduceusSym(x, y, r, K);
     case 'opus': return opusSym(x, y, r, K);
+    case 'pentagram': return fixedStar(5)(x, y, r, K);
+    case 'heptagram': return fixedStar(7)(x, y, r, K);
+    case 'ishtar': return ishtarSym(x, y, r, K);
+    case 'compass': return compassSym(x, y, r, K);
     default: return '';
   }
 }
@@ -822,7 +1344,32 @@ function bandOrnament(kind, d, gy, g, K) {
     s += serpent(pts.slice(h + cut).reverse(), g * 0.24, K.P.luna, K);
     return s;
   }
-  const pts = bandPoints(open, gy, M, g * 1.3, kind === 'nakshatra' ? 27 : 0);
+  if (kind === 'wreath') {
+    /* two laurel branches rising from the ground and meeting at the crown */
+    const pts = bandPoints(open, gy, M, g * 0.5), xs = pts.map(p => p.x), cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    let top = pts[0];
+    pts.forEach((p, i) => {
+      if (p.y < top.y) top = p;
+      const dir = p.x > cx ? p.a + PI : p.a;
+      s += leaf(p.x, p.y, g * 0.42, dir + (i % 2 ? 0.55 : -0.55), g * 0.11, K.fs(green(K), 0.45));
+    });
+    return s + `<path d="${lemD(top.x, top.y, g * 0.42, g * 0.17)}" ${ks(K, g * 0.1, red(K))}/>`;
+  }
+  if (kind === 'zodiac' || kind === 'planets' || kind === 'arcana') {
+    /* each sign once, evenly round the frame, with small stars between */
+    const N = kind === 'zodiac' ? 12 : kind === 'planets' ? 7 : 22, between = kind === 'arcana' ? 1 : 3;
+    const pts = bandPoints(open, gy, M, 0, (N - 1) * (between + 1) + 1);
+    pts.forEach((p, j) => {
+      if (j % (between + 1)) { s += circ(p.x, p.y, g * 0.06, K.dot(K.P.star)); return; }
+      const i = j / (between + 1);
+      if (kind === 'zodiac') s += uglyph(ZOD[ZOD_ORDER[i]], p.x, p.y, g * 0.4, g * 0.07, K, signCol(ZOD_ORDER[i], K));
+      else if (kind === 'planets') s += uglyph(PLANETS[i].d, p.x, p.y, g * 0.4, g * 0.07, K, i === 1 ? K.P.luna : i ? K.metal : K.P.sol, PLANETS[i].s);
+      else s += word(T.ROMAN ? T.ROMAN[i] : String(i), p.x, p.y, g * 0.34, ks(K, g * 0.07, K.metal));
+    });
+    return s;
+  }
+  const spacing = { elements: 1.25, chakras: 1.05, flames: 0.62, rope: 0.3, meander: 0.9 }[kind] || 1.3;
+  const pts = bandPoints(open, gy, M, g * spacing, kind === 'nakshatra' ? 27 : 0);
   pts.forEach((p, i) => {
     const deg = f(p.a * 180 / PI);
     switch (kind) {
@@ -839,6 +1386,31 @@ function bandOrnament(kind, d, gy, g, K) {
       }
       case 'nakshatra': s += circ(p.x, p.y, g * (i % 3 ? 0.09 : 0.15), K.dot(K.P.star)) + (i % 3 ? '' : sparkle(p.x, p.y, g * 0.32, K)); break;
       case 'beads': s += circ(p.x, p.y, g * 0.22, K.fs(i % 2 ? K.P.luna : K.P.sol, 0.5)); break;
+      case 'pomegranates': s += pomSmall(p.x, p.y + g * 0.06, g * (i % 2 ? 0.17 : 0.22), K, i % 2 ? mix(red(K), K.P.sol, 0.3) : red(K)); break;
+      case 'roses': s += i % 2 ? lilyFlower(p.x, p.y, g * 0.36, K) : roseFlower(p.x, p.y, g * 0.3, K, red(K)); break;
+      case 'elements': {
+        const k = ['fire', 'water', 'air', 'earth'][i % 4];
+        s += glyph(elementD(p.x, p.y, g * 0.3, k), g * 0.06, K, ELEMENT_COL[k](K));
+        break;
+      }
+      case 'chakras': {
+        const col = T.CHAKRAS ? T.CHAKRAS[i % 7].col : K.metal;
+        s += circ(p.x, p.y, g * 0.27, K.fs(col, 0.5)) + circ(p.x, p.y, g * 0.1, K.fs(mix(col, '#ffffff', 0.55), 0.35));
+        break;
+      }
+      case 'flames': {
+        const k = g * 0.95, col = i % 2 ? mix(K.P.sol, '#e4572e', 0.55) : K.P.sol;
+        s += `<path d="M-.22 .32C-.34 .02-.12-.18 0-.56C.12-.18.34 .02.22 .32Q0 .42-.22 .32Z" transform="translate(${P2(p.x, p.y)}) rotate(${deg}) scale(${k.toFixed(3)})" ${K.fs(col, 0.45 / k)}/>`;
+        break;
+      }
+      case 'rope':
+        s += `<ellipse cx="${f(p.x)}" cy="${f(p.y)}" rx="${f(g * 0.34)}" ry="${f(g * 0.12)}" transform="rotate(${f(+deg + 52)} ${P2(p.x, p.y)})" ${K.fs(i % 2 ? K.P.luna : K.P.sol, 0.45)}/>`;
+        break;
+      case 'meander': {
+        const k = g * 0.9;
+        s += `<path d="M-.5-.36H.5M-.5 .36H.5M-.38 .36V-.22H.26V.16H-.14V-.04H.08" transform="translate(${P2(p.x, p.y)}) rotate(${deg}) scale(${k.toFixed(3)})" ${K.st(0.5 / k, K.metal)}/>`;
+        break;
+      }
       default: break;
     }
   });
@@ -878,9 +1450,9 @@ function place(st, c, gy, a, ratio) {
     }
   }
   let lin = null;
-  if (st.lintel === 'navagraha') {
-    const lh = Math.min(out.w * 2 / 9, a * 0.5);
-    lin = { y: top - lh - g * 0.3, h: lh, w: lh * 9 };
+  if (st.lintel === 'navagraha' || st.lintel === 'suits') {
+    const n = st.lintel === 'suits' ? 4 : 9, lh = Math.min(out.w * 2 / 9, a * 0.5) * (n === 4 ? 1.3 : 1);
+    lin = { y: top - lh - g * 0.3, h: lh, w: lh * n * (n === 4 ? 1.35 : 1), n };
     top = lin.y;
   }
   if (tabT.length) {
@@ -888,10 +1460,63 @@ function place(st, c, gy, a, ratio) {
     tablet = { y: top - a * 0.1 - th, h: th, pad, sz, items: tabT };
     top = tablet.y;
   }
-  const cr = st.crown === 'none' ? 0 : a * 0.56;
-  const crownY = top - cr * 1.2;
-  const topMost = cr ? crownY - cr * 1.12 : top;
-  return { a, Hd, g, o, out, pw, gap, keystone, lin, cr, crownY, topMost, sideMost, arch, tablet };
+  const C = crownSpots(listOf(st, 'crown').length, a * 0.56, c, top, o, a);
+  return { a, Hd, g, o, out, pw, gap, keystone, lin, crown: C.spots, topMost: C.spots.length ? C.topMost : top, sideMost: Math.max(sideMost, C.side), arch, tablet };
+}
+/* Up to seven symbols over the door: the first at the centre, the rest fanning out
+   along an arc, smaller toward the sides. */
+const CROWN_K = [[1], [0.7, 0.7], [0.74, 0.58, 0.58], [0.62, 0.62, 0.5, 0.5], [0.66, 0.54, 0.54, 0.45, 0.45],
+  [0.58, 0.58, 0.5, 0.5, 0.42, 0.42], [0.6, 0.52, 0.52, 0.45, 0.45, 0.38, 0.38]];
+const CROWN_S = [[0], [-0.5, 0.5], [0, -1, 1], [-0.5, 0.5, -1.5, 1.5], [0, -1, 1, -2, 2],
+  [-0.5, 0.5, -1.5, 1.5, -2.5, 2.5], [0, -1, 1, -2, 2, -3, 3]];
+function crownSpots(n, cr, c, top, o, a) {
+  if (!n) return { spots: [], topMost: top, side: 0 };
+  n = Math.min(n, 7);
+  const ks = CROWN_K[n - 1].map(k => k * cr), sl = CROWN_S[n - 1];
+  const order = sl.map((_, i) => i).sort((i, j) => sl[i] - sl[j]), off = [];
+  let acc = 0;
+  order.forEach((i, m) => { if (m) acc += (ks[order[m - 1]] + ks[i]) * 1.12; off[i] = acc; });
+  const mid = (off[order[0]] + off[order[n - 1]]) / 2, rmax = Math.max(...ks);
+  const R = Math.max(o.s - (top - rmax * 1.2), 2.6 * a);
+  const arc = i => { const th = (off[i] - mid) / R; return [R * Math.sin(th), R * (1 - Math.cos(th))]; };
+  let lift = rmax * 1.2;
+  ks.forEach((k, i) => { lift = Math.max(lift, arc(i)[1] + k * 1.15); });
+  const cy = top - lift;
+  const spots = ks.map((k, i) => { const [dx, dy] = arc(i); return { x: c + dx, y: cy + dy, r: k }; });
+  return { spots, topMost: Math.min(...spots.map(p => p.y - p.r * 1.12)), side: Math.max(...spots.map(p => Math.abs(p.x - c) + p.r)) };
+}
+/* Where the doors meet: with kundalini on, the symbols sit on the chakras, the first
+   at the heart; without it they run down the seam. */
+const HEART_J = [[3], [4, 2], [3, 5, 1], [4, 2, 5, 1], [3, 4, 2, 5, 1], [4, 2, 5, 1, 6, 0], [3, 4, 2, 5, 1, 6, 0]];
+function doorPanels(L) {
+  const { o, gy } = L, yt = o.top - 4, v0 = Math.min(0.5, (o.s - yt) / (gy - yt) + 0.03), mid = v0 + (1 - v0) * 0.47;
+  return { yt, v0, mid, up: { y: lerp(yt, gy, (v0 + mid) / 2), h: (mid - v0) * (gy - yt) }, lo: { y: lerp(yt, gy, (mid + 0.95) / 2), h: (0.95 - mid) * (gy - yt) } };
+}
+function heartSpots(n, L, kun, kb, kt, cap) {
+  const { o, c, gy, a } = L;
+  n = Math.min(n, 7);
+  if (!n) return [];
+  if (kun) {
+    const step = (kb - kt) / 6, r = Math.min(n === 1 ? Math.min(a * 0.42, (kb - kt) * 0.1) : Math.min(a * 0.34, step * 0.44), cap);
+    return HEART_J[n - 1].map(j => ({ x: c, y: kb - step * j, r }));
+  }
+  if (n === 1) return [{ x: c, y: o.cy ?? o.s + (gy - o.s) * 0.36, r: Math.min(a * 0.6, (gy - (o.cy ?? o.s)) * 0.32, cap) }];
+  const yTop = o.cy != null ? o.cy - a * 0.55 : o.s - Math.min(a * 0.5, (o.s - o.top) * 0.45), yBot = gy - (gy - o.top) * 0.07;
+  const step = (yBot - yTop) / n, r = Math.min(step * 0.42, a * 0.45, cap);
+  return Array.from({ length: n }, (_, i) => ({ x: c, y: yTop + step * (i + 0.5), r }));
+}
+/* On each door: one or two in its panels, more in a column. */
+function leafSpots(n, L, side, kun, avoidY) {
+  const { o, c, gy } = L, D = doorPanels(L), x = c + side * o.hw * (kun ? 0.63 : 0.56), rmax = o.hw * (kun ? 0.27 : 0.3);
+  n = Math.min(n, 7);
+  if (!n) return [];
+  if (n === 1) {
+    const pan = avoidY == null ? D.up : Math.abs(D.up.y - avoidY) >= Math.abs(D.lo.y - avoidY) ? D.up : D.lo;
+    return [{ x, y: pan.y, r: Math.min(rmax, pan.h * 0.36) }];
+  }
+  if (n === 2) return [D.up, D.lo].map(p => ({ x, y: p.y, r: Math.min(rmax, p.h * 0.36) }));
+  const y0 = lerp(D.yt, gy, D.v0 + 0.03), y1 = lerp(D.yt, gy, 0.95), step = (y1 - y0) / n, r = Math.min(rmax, step * 0.42);
+  return Array.from({ length: n }, (_, i) => ({ x, y: y0 + step * (i + 0.5), r }));
 }
 function layout(st) {
   const A = T.ASPECTS[st.aspect] || T.ASPECTS.portrait;
@@ -922,30 +1547,54 @@ function burst(x, y, r0, r1, n, K, at) {
   return s;
 }
 
-/* top: 'auto' for the sun or moon finial, 'none', or any symbol. */
-function pillar(px, pw, yTop, gy, solar, K, serp, top = 'auto') {
-  const P = K.P, col = solar ? mix(P.stone, P.sol, 0.32) : mix(P.stone, P.luna, 0.28), capH = pw * 0.7;
-  const shaftTop = yTop + capH, shaftBot = gy - pw * 0.55;
+/* opt.list: what stands on the pillar, the first on top ('auto' for the sun or moon),
+   the rest in medallions down the shaft to the foot. opt.style: 'sunmoon' or 'bj'.
+   opt.symK(i) gives the style for each symbol, opt.hit(i, x, y, r) records where it went. */
+function pillar(px, pw, yTop, gy, solar, K, serp, opt = {}) {
+  const P = K.P, bj = opt.style === 'bj', capH = pw * 0.7, list = opt.list || [], top = list[0], auto = top === 'auto';
+  const symK = opt.symK || (() => K), hit = opt.hit || (() => {});
+  const col = bj ? (solar ? mix(P.luna, '#ffffff', 0.55) : mix(P.inner, '#000000', 0.35)) : solar ? mix(P.stone, P.sol, 0.32) : mix(P.stone, P.luna, 0.28);
+  const shaftTop = yTop + capH, shaftBot = gy - pw * 0.55, topY = yTop - pw * 0.85, rest = list.slice(1);
   let s = `<rect x="${f(px - pw * 0.72)}" y="${f(gy - pw * 0.32)}" width="${f(pw * 1.44)}" height="${f(pw * 0.32)}" ${K.fs(col, 1)}/>` +
     `<rect x="${f(px - pw * 0.6)}" y="${f(gy - pw * 0.55)}" width="${f(pw * 1.2)}" height="${f(pw * 0.23)}" ${K.fs(col, 1)}/>` +
     `<rect x="${f(px - pw / 2)}" y="${f(shaftTop)}" width="${f(pw)}" height="${f(shaftBot - shaftTop)}" ${K.fs(col, 1)}/>`;
-  if (solar) {
+  if (bj) {
+    /* Boaz and Jachin: black and white, lily-work capitals hung with pomegranates */
+    const ink = solar ? mix(P.inner, '#000000', 0.3) : mix(P.luna, '#ffffff', 0.4);
+    s += `<path d="M${P2(px - pw * 0.88, yTop + capH * 0.1)}Q${P2(px - pw * 0.78, yTop + capH)} ${P2(px - pw * 0.5, shaftTop)}H${f(px + pw * 0.5)}Q${P2(px + pw * 0.78, yTop + capH)} ${P2(px + pw * 0.88, yTop + capH * 0.1)}Z" ${K.fs(col, 1)}/>`;
+    for (let i = 0; i < 5; i++) s += pomSmall(px + (i - 2) * pw * 0.3, yTop + capH * 0.58, pw * 0.1, K, red(K));
+    if (auto) [-0.5, 0, 0.5].forEach(a2 => { s += leaf(px, yTop + capH * 0.12, pw * 0.62, -PI / 2 + a2, pw * 0.14, K.fs(mix(P.glow, col, 0.2), 0.6)); });
+    if (rest.length < 2) s += word(solar ? 'J' : 'B', px, shaftTop + (shaftBot - shaftTop) * 0.2, pw * 0.56, `fill="none" stroke="${K.art ? P.line : ink}" stroke-width="${f(Math.max(K.lw * 0.8, pw * 0.08))}"`);
+  } else if (solar) {
     [-0.25, 0, 0.25].forEach(k => { s += seg(px + k * pw, shaftTop + 6, px + k * pw, shaftBot - 6, K.st(0.6)); });
     s += `<rect x="${f(px - pw * 0.66)}" y="${f(yTop + capH * 0.48)}" width="${f(pw * 1.32)}" height="${f(capH * 0.52)}" ${K.fs(col, 1)}/>` +
       `<rect x="${f(px - pw * 0.82)}" y="${f(yTop)}" width="${f(pw * 1.64)}" height="${f(capH * 0.48)}" ${K.fs(col, 1)}/>`;
-    if (top === 'auto') s += sunSym(px, yTop - pw * 0.82, pw * 0.8, K, 12);
+    if (auto) { const k0 = symK(0); s += sunSym(px, yTop - pw * 0.82, pw * 0.8, k0, 12); hit(0, px, yTop - pw * 0.82, pw * 0.8); }
   } else {
     for (let y = shaftTop + pw * 0.45; y < shaftBot - pw * 0.2; y += pw * 0.55) {
       s += `<path d="M${P2(px - pw / 2, y)}Q${P2(px, y + pw * 0.22)} ${P2(px + pw / 2, y)}" ${K.st(0.6)}/>`;
     }
     s += `<path d="M${P2(px - pw * 0.5, shaftTop)}C${P2(px - pw * 0.5, yTop + capH * 0.45)} ${P2(px - pw * 0.9, yTop + capH * 0.35)} ${P2(px - pw * 0.9, yTop + capH * 0.12)}H${f(px + pw * 0.9)}C${P2(px + pw * 0.9, yTop + capH * 0.35)} ${P2(px + pw * 0.5, yTop + capH * 0.45)} ${P2(px + pw * 0.5, shaftTop)}Z" ${K.fs(col, 1)}/>` +
       `<rect x="${f(px - pw * 0.8)}" y="${f(yTop - capH * 0.06)}" width="${f(pw * 1.6)}" height="${f(capH * 0.2)}" rx="${f(capH * 0.1)}" ${K.fs(col, 1)}/>`;
-    if (top === 'auto') {
-      s += crescent(px, yTop - pw * 0.78, pw * 0.62, 0, -pw * 0.24, pw * 0.54, K.fs(P.luna, 1.1)) +
-        circ(px, yTop - pw * 0.98, pw * 0.26, K.fs(mix(P.luna, P.glow, 0.5), 0.8));
+    if (auto) {
+      const k0 = symK(0);
+      s += crescent(px, yTop - pw * 0.78, pw * 0.62, 0, -pw * 0.24, pw * 0.54, k0.fs(k0.P.luna, 1.1)) +
+        circ(px, yTop - pw * 0.98, pw * 0.26, k0.fs(mix(k0.P.luna, k0.P.glow, 0.5), 0.8));
+      hit(0, px, yTop - pw * 0.82, pw * 0.75);
     }
   }
-  if (top !== 'auto' && top !== 'none') s += sym(top, px, yTop - pw * 0.88, pw * 0.84, K);
+  if (bj && auto) hit(0, px, yTop + capH * 0.1, pw * 0.6);
+  if (rest.length) {
+    /* one goes at the foot; more run down the shaft from under the capital */
+    const foot = shaftBot - pw * 0.66, y0 = shaftTop + pw * 0.62, n = rest.length;
+    const step = n > 1 ? (foot - y0) / (n - 1) : 0, R = n > 1 ? Math.min(pw * 0.5, step * 0.47) : pw * 0.5;
+    rest.forEach((id, j) => {
+      const y = n > 1 ? y0 + step * j : foot, kk = symK(j + 1);
+      s += circ(px, y, R, K.fs(mix(col, P.inner, 0.35), 0.9)) + sym(id, px, y, R * 0.8, kk);
+      hit(j + 1, px, y, R);
+    });
+  }
+  if (top && !auto) { s += sym(top, px, topY, pw * 0.8, symK(0)); hit(0, px, topY, pw * 0.8); }
   if (serp) {
     const turns = 3.25, y0 = shaftBot - pw * 0.1, y1 = shaftTop + pw * 0.2, w = pw * 0.12, rad = pw / 2 + w * 0.6, N = 160;
     let run = [];
@@ -987,12 +1636,15 @@ function kundalini(c, yb, yt, A, w, K) {
   return s;
 }
 
-function navagraha(lin, c, K) {
-  const x0 = c - lin.w / 2;
+/* The lintel: the nine grahas, or the four suits of the Magician's table. */
+const SUITS = ['wands', 'cups', 'swords', 'pentacles'];
+function lintelRow(lin, c, K) {
+  const x0 = c - lin.w / 2, step = lin.w / lin.n;
   let s = `<rect x="${f(x0 - lin.h * 0.2)}" y="${f(lin.y)}" width="${f(lin.w + lin.h * 0.4)}" height="${f(lin.h)}" ${K.fs(mix(K.P.stone, K.P.line, 0.08), 1.1)}/>`;
-  for (let i = 0; i < 9; i++) {
-    const x = x0 + lin.h * (i + 0.5), y = lin.y + lin.h / 2;
-    s += circ(x, y, lin.h * 0.41, K.fs(mix(K.P.stone, K.P.inner, 0.45), 0.8)) + grahaGlyph(i, x, y, lin.h * 0.27, K);
+  for (let i = 0; i < lin.n; i++) {
+    const x = x0 + step * (i + 0.5), y = lin.y + lin.h / 2;
+    s += circ(x, y, lin.h * 0.41, K.fs(mix(K.P.stone, K.P.inner, 0.45), 0.8));
+    s += lin.n === 4 ? PLAIN[SUITS[i]](x, y, lin.h * 0.36, K) : grahaGlyph(i, x, y, lin.h * 0.27, K);
   }
   return s;
 }
@@ -1027,6 +1679,28 @@ function beyondFill(kind, L, K, st, u) {
     return s;
   };
   if (kind === 'void') return rect(K.art ? K.paper : '#000000');
+  if (kind === 'veil') {
+    const yv = gy - h * 0.17, cloth = mix(P.stone, P.sol, 0.22), N = 9;
+    let s = rect(K.art ? K.paper : mix(P.inner, P.luna, 0.28), yv - 12, gy - yv + 12);
+    for (let k = 1; k < 5; k++) {
+      const yy = yv + (gy - yv) * k / 5;
+      let d = `M${P2(x0, yy)}`;
+      for (let i = 0; i < 12; i++) d += `q${f(w / 24)} ${f(-4)} ${f(w / 12)} 0`;
+      s += `<path d="${d}" ${K.st(0.6, P.luna)} opacity=".7"/>`;
+    }
+    let hem = `M${P2(x0, y0)}H${f(x0 + w)}V${f(yv)}`;
+    for (let i = 0; i < N; i++) hem += `Q${P2(x0 + w - (i + 0.5) * w / N, yv + 14)} ${P2(x0 + w - (i + 1) * w / N, yv)}`;
+    s += `<path d="${hem}Z" ${K.fs(cloth, 1)}/>`;
+    for (let i = 1; i < 8; i++) s += seg(x0 + w * i / 8, y0, x0 + w * i / 8, yv, K.st(0.4)) + '';
+    const step = a * 0.3;
+    for (let j = 0, yy = y0 + step * 0.8; yy < yv - step * 0.3; j++, yy += step) {
+      for (let xx = x0 + (j % 2 ? step / 2 : 0); xx < x0 + w; xx += step) {
+        s += (Math.round((xx - x0) / step) + j) % 2 ? pomSmall(xx, yy, a * 0.045, K, red(K))
+          : [-0.6, 0, 0.6].map(t => leaf(xx, yy + a * 0.05, a * 0.11, -PI / 2 + t, a * 0.025, K.fs(green(K), 0.35))).join('');
+      }
+    }
+    return s;
+  }
   if (kind === 'light') return rect(K.art ? K.paper : `url(#${u}lt)`) + sparkle(c, gy - (gy - o.top) * 0.42, a * 0.18, K);
   if (kind === 'infinite') {
     const vx = c, vy = gy - (gy - o.top) * 0.45;
@@ -1095,6 +1769,110 @@ function leavesPart(st, L, K, u, overlay) {
     }
   });
   return s;
+}
+
+/* Rings behind the door, one inside the next. */
+const ALCH_RING = ['fire', 'water', 'air', 'earth', 'sulfur', 'mercury', 'salt', 'gold', 'copper', 'iron', 'tin', 'lead'];
+function ringsPart(list, L, K) {
+  const { o, c, gy, W } = L, cy = (o.top + gy) / 2, R0 = Math.min(W * 0.48, cy - 24), P = K.P;
+  let s = '';
+  list.slice(0, 3).forEach((kind, j) => {
+    const R1 = R0 - j * 46, R2 = R1 - 34, Rm = (R1 + R2) / 2;
+    if (R2 < 60) return;
+    const N = { rashi: 12, nakshatra: 27, planets: 7, arcana: 22, alchemy: 12, chakras: 7, degrees: 36 }[kind] || 12;
+    /* the zodiac starts at the left, the eastern horizon of a chart, and runs anticlockwise */
+    const ang = i => (kind === 'rashi' ? PI - i * TAU / N : -PI / 2 + i * TAU / N);
+    s += circ(c, cy, R1, K.st(0.8)) + circ(c, cy, R2, K.st(0.8));
+    if (kind === 'degrees') {
+      let d = '';
+      for (let i = 0; i < 360; i++) {
+        const a = -PI / 2 + i * TAU / 360, len = i % 10 === 0 ? 16 : i % 5 === 0 ? 10 : 5, [x1, y1] = polar(c, cy, R2, a), [x2, y2] = polar(c, cy, R2 + len, a);
+        d += `M${P2(x1, y1)}L${P2(x2, y2)}`;
+      }
+      s += `<path d="${d}" ${K.st(0.35)}/>` + circ(c, cy, R1 - 6, K.st(0.4));
+      for (let i = 0; i < 4; i++) { const [x, y] = polar(c, cy, R1 - 8, -PI / 2 + i * PI / 2); s += `<path d="${starPath(x, y, 5, 4, 1)}" ${K.fs(K.metal, 0.3)}/>`; }
+      return;
+    }
+    s += circ(c, cy, R2 - 10, K.st(0.4));
+    for (let i = 0; i < N; i++) {
+      const a0 = ang(i), am = kind === 'rashi' ? a0 - PI / N : a0 + PI / N, [x1, y1] = polar(c, cy, R2, a0), [x2, y2] = polar(c, cy, R1, a0), [mx, my] = polar(c, cy, Rm, am);
+      s += seg(x1, y1, x2, y2, K.st(0.7));
+      switch (kind) {
+        case 'rashi': s += uglyph(ZOD[ZOD_ORDER[i]], mx, my, 14, 1.6, K, signCol(ZOD_ORDER[i], K)); break;
+        case 'nakshatra': s += sparkle(mx, my, 8, K); break;
+        case 'planets': s += uglyph(PLANETS[i].d, mx, my, 15, 1.6, K, i === 1 ? P.luna : i ? K.metal : P.sol, PLANETS[i].s); break;
+        case 'arcana': s += word(T.ROMAN ? T.ROMAN[i] : String(i), mx, my, 10, ks(K, 1.4, K.metal)); break;
+        case 'alchemy': {
+          const k = ALCH_RING[i];
+          s += ELEMENT_COL[k] ? glyph(elementD(mx, my, 9, k), 1.4, K, ELEMENT_COL[k](K)) : glyph(ALCH[k](mx, my, 15), 1.4, K);
+          break;
+        }
+        case 'chakras': {
+          const col = T.CHAKRAS ? T.CHAKRAS[i].col : K.metal;
+          s += lotusRing(mx, my, 5, 13, 8, K, col, 0, 0.3) + circ(mx, my, 5.5, K.fs(col, 0.4));
+          break;
+        }
+        default: break;
+      }
+    }
+  });
+  return s ? `<g opacity=".8">${s}</g>` : '';
+}
+
+/* Rays from behind the door, in one of several styles. */
+function raysPart(st, L, K, art) {
+  const { o, out, c, a, W, H } = L, n = st.rays, style = st.rayStyle || 'auto';
+  const ry = KEYED.has(st.arch) ? (out.top + o.s) / 2 : (o.cy ?? o.s), far = Math.hypot(W, H), near = a * 0.5;
+  const RK = K.colorless ? K : tintK(K, st.colors && st.colors.rays), fill = art ? RK.st(0.45) : `fill="${RK.metal}"`;
+  const reach = Math.max(out.w * 2.3, a * 3.6), half = PI / n * 0.5;
+  const g = (body, op) => `<g${art ? '' : ` opacity="${op}"`}>${body}</g>`;
+  let s = '';
+  switch (style) {
+    case 'straight': case 'wavy': return g(burst(c, ry, near, far, n, Object.assign({}, RK, { p: style === 'wavy' ? 1 : 0 }), fill), 0.22);
+    case 'sunburst':
+      for (let i = 0; i < n; i++) {
+        const an = -PI / 2 + i * TAU / n, w = PI / n;
+        s += poly([[c, ry], polar(c, ry, far, an - w / 2), polar(c, ry, far, an + w / 2)], art ? RK.st(0.4) : `fill="${i % 2 ? RK.P.luna : RK.metal}"`);
+      }
+      return g(s, 0.16);
+    case 'dagger':
+      for (let i = 0; i < n; i++) {
+        const an = -PI / 2 + i * TAU / n, L1 = i % 2 ? reach * 0.68 : reach, w = half * (i % 2 ? 1.1 : 1.6);
+        s += poly([polar(c, ry, near, an - w), polar(c, ry, L1, an), polar(c, ry, near, an + w)], fill);
+      }
+      return g(s, 0.4);
+    case 'flame':
+      for (let i = 0; i < n; i++) {
+        const an = -PI / 2 + i * TAU / n, L1 = reach * (i % 2 ? 0.8 : 1), N = 30, Lp = [], Rp = [];
+        for (let j = 0; j <= N; j++) {
+          const t = j / N, rr = lerp(near, L1, t), w = half * 0.95 * (1 - t) ** 0.9 * (1 + 0.35 * Math.sin(t * PI)), da = half * 0.7 * Math.sin(t * PI * 1.6) * t;
+          Lp.push(polar(c, ry, rr, an + da - w));
+          Rp.push(polar(c, ry, rr, an + da + w));
+        }
+        s += poly(Lp.concat(Rp.reverse()), art ? RK.st(0.45) : `fill="${i % 2 ? mix(RK.metal, '#e4572e', 0.45) : RK.metal}"`);
+      }
+      return g(s, 0.34);
+    case 'twin':
+      for (let i = 0; i < n; i++) {
+        const an = -PI / 2 + i * TAU / n;
+        [-0.3, 0.3].forEach(k => { const [x1, y1] = polar(c, ry, near, an + half * k), [x2, y2] = polar(c, ry, far, an + half * k * 0.5); s += seg(x1, y1, x2, y2, RK.st(0.7, RK.metal)); });
+      }
+      return g(s, 0.45);
+    case 'dotted':
+      for (let i = 0; i < n; i++) {
+        const an = -PI / 2 + i * TAU / n;
+        for (let r = near * 1.2, k = 0; r < far && k < 40; r *= 1.16, k++) { const [x, y] = polar(c, ry, r, an); s += circ(x, y, 1.2 + r * 0.012, art ? RK.st(0.4) : `fill="${RK.metal}"`); }
+      }
+      return g(s, 0.5);
+    case 'starry':
+      for (let i = 0; i < n; i++) {
+        const an = -PI / 2 + i * TAU / n, L1 = reach * (i % 2 ? 0.78 : 1), [x1, y1] = polar(c, ry, near, an), [x2, y2] = polar(c, ry, L1, an), z = i % 2 ? 6 : 9;
+        s += seg(x1, y1, x2, y2, RK.st(0.5, RK.metal)) +
+          `<path d="M${P2(x2, y2 - z)}Q${P2(x2, y2)} ${P2(x2 + z, y2)}Q${P2(x2, y2)} ${P2(x2, y2 + z)}Q${P2(x2, y2)} ${P2(x2 - z, y2)}Q${P2(x2, y2)} ${P2(x2, y2 - z)}Z" ${art ? RK.st(0.4) : `fill="${RK.metal}"`}/>`;
+      }
+      return g(s, 0.6);
+    default: return g(burst(c, ry, near, far, n, RK, fill), 0.22);
+  }
 }
 
 function guidesPart(st, L, P) {
@@ -1293,13 +2071,29 @@ T.textNeeds = st => {
 /* ---------- the whole scene ---------- */
 let uid = 0;
 function palette(id) { return T.PALETTES.find(p => p.id === id) || T.PALETTES[0]; }
+/* The design's palette with any colours the user changed. */
+const HEX = /^#[0-9a-f]{6}$/i;
+function paletteOf(st) {
+  const P = Object.assign({}, palette(st.palette)), cu = st.custom || {};
+  const hex = k => { const v = T.tintHex ? T.tintHex(cu[k]) : cu[k]; return v && HEX.test(v) ? v : null; };
+  if (hex('sky')) { P.skySol = hex('sky'); P.skyLuna = mix(hex('sky'), '#000000', P.art ? 0 : 0.55); }
+  ['stone', 'leaf', 'sol', 'luna', 'line'].forEach(k => { if (hex(k)) P[k] = hex(k); });
+  if (hex('sol') || hex('luna')) P.glow = mix(P.sol, '#ffffff', 0.7);
+  return P;
+}
+/* Every place's list, as the renderer reads it. */
+const listOf = (st, k) => (Array.isArray(st[k]) ? st[k] : []).filter(Boolean).slice(0, 7);
 
 T.render = (st, opt = {}) => {
-  const L = layout(st), P = palette(st.palette), art = !!(st.art || P.art);
+  const L = layout(st), P = paletteOf(st), art = !!(st.art || P.art);
   const sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
   const K = makeK(P, { art, lw: 2.3 * st.weight, p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky });
   const { W, H, gy, c, a, Hd, g, o, out } = L, nF = st.frames, u = 't' + (++uid);
   const tx = texts(st);
+  /* each placed symbol may have its own colour; hits records where it went (for touch) */
+  const tintOf = (k, i) => (opt.noTint ? null : (st.tints && st.tints[k] && st.tints[k][i]) || st.symTint);
+  const symK = (k, i) => tintK(K, tintOf(k, i));
+  const hits = opt.hits || null, hit = (k, i, x, y, r, sq = 1) => { if (hits) hits.push({ k, i, x, y, r, sq }); };
   const half = (side) => `<rect x="${side < 0 ? -10 : c}" y="-10" width="${f(c + 10)}" height="${H + 20}"/>`;
   let defs = `<clipPath id="${u}op"><path d="${o.d}"/></clipPath><clipPath id="${u}gr"><rect x="-10" y="-10" width="${W + 20}" height="${f(gy + 10)}"/></clipPath>` +
     `<clipPath id="${u}hl">${half(-1)}</clipPath><clipPath id="${u}hr">${half(1)}</clipPath>` +
@@ -1357,16 +2151,9 @@ T.render = (st, opt = {}) => {
     s += `<path d="${d}" fill="none" stroke="${P.star}" stroke-opacity=".45" stroke-width="${f(K.lw * 0.45)}"/>`;
   }
 
-  /* star wheel */
-  if (st.wheel && st.wheel !== 'none') {
-    const N = st.wheel === 'rashi' ? 12 : 27, cy = (o.top + gy) / 2, R1 = Math.min(W * 0.48, cy - 24), R2 = R1 - 34;
-    s += `<g opacity=".75">` + circ(c, cy, R1, K.st(0.8)) + circ(c, cy, R2, K.st(0.8)) + circ(c, cy, R2 - 10, K.st(0.4));
-    for (let i = 0; i < N; i++) {
-      const a0 = -PI / 2 + i * TAU / N, am = a0 + PI / N, [x1, y1] = polar(c, cy, R2, a0), [x2, y2] = polar(c, cy, R1, a0), [mx, my] = polar(c, cy, (R1 + R2) / 2, am);
-      s += seg(x1, y1, x2, y2, K.st(0.7)) + (N === 12 ? circ(mx, my, 6, K.fs(i % 2 ? P.luna : P.sol, 0.5)) : sparkle(mx, my, 8, K));
-    }
-    s += '</g>';
-  }
+  /* rings behind the door */
+  const rings = Array.isArray(st.wheel) ? st.wheel : st.wheel && st.wheel !== 'none' ? [st.wheel] : [];
+  if (rings.length) s += ringsPart(rings, L, opt.noTint ? K : tintK(K, st.colors && st.colors.ring, true));
 
   /* sun and moon in the sky */
   if (st.luminaries) {
@@ -1376,7 +2163,10 @@ T.render = (st, opt = {}) => {
 
   /* arc of moon phases */
   if (st.phases) {
-    const R = 430, yTop = Math.max(34, L.topMost - 46), cy = yTop + R;
+    /* high enough to clear every symbol over the door, even at the ends of the arc */
+    const R = 430, sag = dx => R - Math.sqrt(Math.max(0, R * R - dx * dx));
+    const yTop = Math.max(34, Math.min(L.topMost - 46, ...L.crown.map(p => p.y - p.r * 1.12 - 22 - sag(Math.min(R * 0.6, Math.abs(p.x - c))))));
+    const cy = yTop + R;
     for (let i = 0; i < 9; i++) {
       const ang = -PI / 2 + (i - 4) * 0.155, [x, y] = polar(c, cy, R, ang);
       s += phaseMoon(x, y, 17, i / 8, K);
@@ -1384,10 +2174,7 @@ T.render = (st, opt = {}) => {
   }
 
   /* rays from behind the door */
-  if (st.rays > 0) {
-    const ry = KEYED.has(st.arch) ? (out.top + o.s) / 2 : (o.cy ?? o.s);
-    s += `<g${art ? '' : ' opacity=".22"'}>` + burst(c, ry, a * 0.5, Math.hypot(W, H), st.rays, K, art ? K.st(0.45) : `fill="${K.metal}"`) + '</g>';
-  }
+  if (st.rays > 0) s += raysPart(st, L, opt.noTint ? Object.assign({}, K, { colorless: true }) : K, art);
 
   /* ground, floor and steps */
   const nS = st.steps, sh = nS ? Math.min(a * 0.16, (H - gy - 26) / (nS + 1.2)) : 0, yf = gy + nS * sh;
@@ -1398,18 +2185,30 @@ T.render = (st, opt = {}) => {
     s += `<rect x="${f(c - hs)}" y="${f(y)}" width="${f(2 * hs)}" height="${f(sh)}" ${K.fs(mix(P.stone, P.line, 0.1 + i * 0.03), 0.9)}/>`;
   }
   s += seg(0, gy, W, gy, K.st(1));
-  /* a symbol drawn on the ground before the door, seen in perspective */
-  if (st.ground && st.ground !== 'none') {
-    const depth = H - yf, k = 0.36, gr = Math.min(a * 1.25, W * 0.4, depth * 0.44 / k);
-    if (gr > 20) s += `<g transform="translate(${P2(c, yf + depth * 0.5)}) scale(1 ${k})">${sym(st.ground, 0, 0, gr, K)}</g>`;
+  /* symbols on the ground before the door, seen in perspective */
+  const below = listOf(st, 'below');
+  if (below.length === 1) {
+    /* one alone is drawn large, like a rangoli at the entrance */
+    const depth = H - yf, k = 0.36, gr = Math.min(a * 1.25, W * 0.4, depth * 0.44 / k), gyc = yf + depth * 0.5;
+    if (gr > 20) { s += `<g transform="translate(${P2(c, gyc)}) scale(1 ${k})">${sym(below[0], 0, 0, gr, symK('below', 0))}</g>`; hit('below', 0, c, gyc, gr, k); }
+  } else if (below.length) {
+    /* more are inlaid in a row of stone discs */
+    const n = below.length, sq = 0.42, avail = H - yf, sl = CROWN_S[n - 1];
+    const r = Math.min(clamp(avail * 0.62, 14, a * 0.5) * (n > 3 ? 0.82 : 1), W * 0.86 / (n * 2.5)), y = yf + avail * 0.47;
+    below.forEach((id, i) => {
+      const x = c + sl[i] * r * 2.5;
+      s += `<g transform="matrix(1 0 0 ${sq} 0 ${f(y * (1 - sq))})">` + circ(x, y, r * 1.14, K.fs(mix(P.stone, P.line, 0.14), 1)) + sym(id, x, y, r, symK('below', i)) + '</g>';
+      hit('below', i, x, y, r * 1.1, sq);
+    });
   }
 
   /* pillars */
   if (st.pillars) {
     const off = out.w + L.gap + L.pw / 2, yTop = Math.min(o.s, gy - (gy - out.top) * 0.62) - a * 0.1;
     [-1, 1].forEach(side => {
-      const solar = (side < 0) === st.sunLeft;
-      s += pillar(c + side * off, L.pw, yTop, gy, solar, K, st.serpents === 'pillars', (side < 0 ? st.pillarL : st.pillarR) || 'auto');
+      const solar = (side < 0) === st.sunLeft, k = side < 0 ? 'pillarL' : 'pillarR', px = c + side * off;
+      s += pillar(px, L.pw, yTop, gy, solar, K, st.serpents === 'pillars', {
+        style: st.pillarStyle, list: listOf(st, k), symK: i => symK(k, i), hit: (i, x, y, r) => hit(k, i, x, y, r) });
     });
   }
 
@@ -1440,32 +2239,37 @@ T.render = (st, opt = {}) => {
     s += `<path d="${dk}${dp}" fill-rule="evenodd" fill="${art ? sky : k % 2 ? P.stone : mix(P.stone, P.line, 0.09)}"/>`;
   }
   for (let k = nF; k >= 1; k--) s += `<path d="${door(st.arch, c, gy, a, Hd, k * g).d}" ${K.st(k === nF ? 1.3 : 0.8)}/>`;
-  if (nF > 0 && st.band !== 'none') s += bandOrnament(st.band, door(st.arch, c, gy, a, Hd, (nF - 0.5) * g).d, gy, g, K);
+  if (nF > 0 && st.band !== 'none') s += bandOrnament(st.band, door(st.arch, c, gy, a, Hd, (nF - 0.5) * g).d, gy, g, opt.noTint ? K : tintK(K, st.colors && st.colors.band));
   s += '</g>';
   if (L.keystone) {
     const kt = L.out.top - g * 0.55, kb = o.top + g * 0.15, wb = g * 0.75, wt = g * 1.25;
     s += poly([[c - wb, kb], [c + wb, kb], [c + wt, kt], [c - wt, kt]], K.fs(mix(P.stone, P.line, 0.16), 1)) + circ(c, (kt + kb) / 2, g * 0.18, K.dot(K.metal));
   }
-  if (L.lin) s += navagraha(L.lin, c, K);
+  if (L.lin) s += lintelRow(L.lin, c, K);
 
   /* beyond, doors and what is drawn on them */
   let ov = '';
   const kun = st.serpents === 'kundalini', kb = gy - a * 0.12, kt = o.top + (gy - o.top) * 0.17;
-  /* With the serpents on, the heart symbol sits at the heart chakra, where they cross for the fourth time. */
-  const hasHeart = st.heart && st.heart !== 'none', hy = kun ? (kb + kt) / 2 : o.cy ?? o.s + (gy - o.s) * 0.36;
-  if (st.leaves !== 'none' && ((st.leafL && st.leafL !== 'none') || (st.leafR && st.leafR !== 'none'))) {
-    /* one symbol on each door, in the panel farther from the heart symbol */
-    const yt = o.top - 4, v0 = Math.min(0.5, (o.s - yt) / (gy - yt) + 0.03), mid = v0 + (1 - v0) * 0.47;
-    const up = { y: lerp(yt, gy, (v0 + mid) / 2), h: (mid - v0) * (gy - yt) }, lo = { y: lerp(yt, gy, (mid + 0.95) / 2), h: (0.95 - mid) * (gy - yt) };
-    const pan = !hasHeart && !kun ? up : Math.abs(up.y - hy) >= Math.abs(lo.y - hy) ? up : lo;
-    const lr = Math.min(o.hw * 0.3, pan.h * 0.36);
-    [['leafL', -1], ['leafR', 1]].forEach(([k, sd]) => { if (st[k] && st[k] !== 'none') ov += sym(st[k], c + sd * o.hw * 0.5, pan.y, lr, K); });
+  /* where a door symbol lands once the leaves have swung (for touch) */
+  const th = st.open * 1.35, cw = Math.cos(th), sn = Math.sin(th), yt0 = o.top - 4, dl = (gy - yt0) * 0.07 * sn, ym0 = (yt0 + gy) / 2, sy = 1 - 1.5 * dl / (gy - yt0);
+  const onLeaf = (k, i, x, y, r, side) => {
+    if (st.leaves === 'none') { hit(k, i, x, y, r); return; }
+    const xh = c + side * o.hw, e = xh * (1 - cw), fy = ym0 * (1 - sy) + 0.2 * dl;
+    hit(k, i, cw * x + e, sy * y + fy, r * Math.max(cw, 0.4));
+  };
+  const hearts = listOf(st, 'heart'), lefts = listOf(st, 'leafL'), rights = listOf(st, 'leafR');
+  const hSpots = heartSpots(hearts.length, L, kun, kb, kt, Infinity), lSpots = [];
+  if (st.leaves !== 'none') {
+    /* a lone symbol on each door goes in the panel farther from the centre symbol */
+    const avoid = hSpots.length === 1 ? hSpots[0].y : kun ? (kb + kt) / 2 : null;
+    [['leafL', lefts, -1], ['leafR', rights, 1]].forEach(([k, list, sd]) => {
+      leafSpots(list.length, L, sd, kun, avoid).forEach((p, i) => { lSpots.push(p); ov += sym(list[i], p.x, p.y, p.r, symK(k, i)); onLeaf(k, i, p.x, p.y, p.r, sd); });
+    });
   }
+  /* the centre symbols give way to those on the doors */
+  hSpots.forEach(h => { lSpots.forEach(p => { h.r = Math.min(h.r, Math.max(o.hw * 0.22, Math.hypot(p.x - h.x, p.y - h.y) - p.r - o.hw * 0.04)); }); });
   if (kun) ov += kundalini(c, kb, kt, o.hw * 0.34, a * 0.045, K);
-  if (hasHeart) {
-    const hr = kun ? Math.min(a * 0.42, (kb - kt) * 0.1) : Math.min(a * 0.6, (gy - (o.cy ?? o.s)) * 0.32);
-    ov += sym(st.heart, c, hy, hr, K);
-  }
+  hSpots.forEach((p, i) => { ov += sym(hearts[i], p.x, p.y, p.r, symK('heart', i)); onLeaf('heart', i, p.x - p.r / 2, p.y, p.r / 2, -1); onLeaf('heart', i, p.x + p.r / 2, p.y, p.r / 2, 1); });
   const doorT = tx.filter(t => t.place === 'doors');
   if (doorT.length) {
     /* on the rail between the panels */
@@ -1486,8 +2290,8 @@ T.render = (st, opt = {}) => {
   }
   if (L.tablet) s += plateText(L.tablet.items, L.tablet.sz, L.tablet.pad, c, L.tablet.y, L.tablet.h, Math.min(W - 220, Math.max(out.w * 2.4, a * 3)), K);
 
-  /* crown */
-  if (L.cr) s += sym(st.crown, c, L.crownY, L.cr, K);
+  /* crown: up to seven symbols over the door */
+  listOf(st, 'crown').forEach((id, i) => { const p = L.crown[i]; if (p) { s += sym(id, p.x, p.y, p.r, symK('crown', i)); hit('crown', i, p.x, p.y, p.r); } });
 
   /* caption on a tablet at the foot of the picture */
   const capT = tx.filter(t => t.place === 'caption');
@@ -1510,27 +2314,32 @@ T.archIcon = shape => {
   const o = door(shape, 50, 94, 22, 22 * 2 * PHI), fr = door(shape, 50, 94, 22, 22 * 2 * PHI, 7);
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${fr.d}${o.d}" fill-rule="evenodd" fill="#3b3645" stroke="#efe6d6" stroke-width="2.2" stroke-linejoin="round"/><path d="${o.d}" fill="#0c1230" stroke="#e8b04a" stroke-width="2.2"/></svg>`;
 };
-T.symIcon = (kind, n = 7) => {
+T.symIcon = (kind, n = 7, tint = null) => {
   if (kind === 'auto') {
-    const K = makeK(ICON_P, { lw: 2.2, p: 0.5, n, sunLeft: true });
+    const K = tintK(makeK(ICON_P, { lw: 2.2, p: 0.5, n, sunLeft: true }), tint);
     return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">${sunSym(30, 50, 26, K, 10)}${moonSym(72, 50, 26, K)}</svg>`;
   }
   if (kind === 'none') return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="#7d7488" stroke-width="3" stroke-dasharray="6 7"/></svg>';
-  const K = makeK(ICON_P, { lw: kind === 'sriyantra' || kind === 'flower' ? 1.3 : 2.2, p: 0.5, n, sunLeft: true });
+  const fine = kind === 'sriyantra' || kind === 'flower' || ARCANA[kind];
+  const K = tintK(makeK(ICON_P, { lw: fine ? 1.2 : 2.2, p: 0.5, n, sunLeft: true }), tint);
   return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">${sym(kind, 50, 50, 43, K)}</svg>`;
 };
-/* One symbol on its own, in a design's palette (for previews). */
-T.symbolSVG = (kind, st) => {
-  const P = palette(st.palette), art = !!(st.art || P.art), sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
-  const K = makeK(P, { art, lw: 2.3, p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky });
-  return `<svg viewBox="0 0 200 200" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><rect width="200" height="200" fill="${sky}"/>${sym(kind, 100, 100, 84, K)}</svg>`;
+/* One symbol on its own, in a design's palette and its own colour (for previews). */
+T.symbolSVG = (kind, st, tint = null) => {
+  const P = paletteOf(st), art = !!(st.art || P.art), sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
+  const K = tintK(makeK(P, { art, lw: 2.3, p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky }), tint);
+  const body = kind === 'auto' ? sunSym(62, 100, 50, K, 12) + moonSym(142, 100, 50, K) : sym(kind, 100, 100, 84, K);
+  return `<svg viewBox="0 0 200 200" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><rect width="200" height="200" fill="${sky}"/>${body}</svg>`;
 };
 /* The style the design draws symbols in, for the symbol editor. */
 T.symStyle = st => {
-  const P = palette(st.palette), art = !!(st.art || P.art), sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
+  const P = paletteOf(st), art = !!(st.art || P.art), sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
   return { K: makeK(P, { art, lw: 2.3 * (st.weight || 1), p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky }), sky };
 };
 T.shapeD = shapeD;
+T.CROWN_S = CROWN_S;
+T.HEART_J = HEART_J;
+T.ZOD_ORDER = ZOD_ORDER;
 T.spiralPts = spiralPts;
 T.isClosed = isClosed;
 T.mix = mix;

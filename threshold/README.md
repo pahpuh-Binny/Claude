@@ -18,19 +18,33 @@ keeps everything on your device.
 - **Door shapes:** flat lintel, round, pointed, lancet, horseshoe, ogee,
   trefoil, gable, stepped (ziggurat), keyhole, moon gate and vesica, with up to
   6 nested frames in golden, √2, √3, √5 or double-square proportions.
-- **47 symbols, each with its meaning,** to place in seven spots: above the
-  door, across both doors, on the left and right door, on top of each pillar,
-  and on the ground before the door like a rangoli.
-  - Sky: sun, moon, sun-and-moon conjunction, eclipse, star polygons
-    ({5/2}, {7/3} …), triple moon and an eye.
+- **96 symbols, each with its meaning.** Seven places on the door hold up to
+  seven symbols each: above the door, down the seam where the doors meet, on
+  the left and right doors, on each pillar (the first crowns it, the rest run
+  down the shaft) and on the ground before the door.
+  - Sun, moon and stars: sun, moon, sun in moon, eclipse, star polygons
+    ({5/2}, {7/3} …), triple moon, an eye, pentagram, heptagram, the star of
+    Ishtar and a compass star.
   - Sacred geometry: seed and flower of life, vesica piscis, spiral, yin-yang
     and tadpole swirls (tomoe).
+  - The zodiac: all 12 signs and the moon's nodes, Rahu and Ketu, each linked
+    to its tarot card.
   - Hindu: Om, trishula, conch (shankha), chakra, damaru, linga, tripundra,
     kalasha, diya lamp, rangoli, shatkona, Sri Yantra, lotus, a North Indian
     birth chart (kundli) and the swastika in its Hindu form.
   - Alchemy: the four elements, the tria prima (sulfur, mercury, salt), the
     seven metals and their planets, antimony, Dee's Monad, the caduceus, the
     ouroboros, the philosophers' stone and the four colours of the Great Work.
+  - Tarot: the 22 Major Arcana, the four suits and five emblems (lemniscate,
+    pomegranate, rose, lily, ankh).
+- **Every symbol shows its meaning.** The list under each place and the
+  symbol picker give a short description under every name. Hold a symbol
+  (in the picker, or on the picture itself) or tap ⓘ to open its full
+  meaning: its element, its card or sign, a question to ask yourself, and for
+  tarot cards the picture and the upright and reversed meanings.
+- **Colours.** Give each symbol its own colour (17 named colours, or any colour
+  from a picker), set one colour for every symbol, colour the rays, the rings
+  and the frame ornament, and change any colour of the palette itself.
 - **Draw your own symbols** in a small drafting table: line, compass circle,
   arc, curve, polygon, star polygon, golden spiral and freehand tools; guides
   for a compass rose, the seed, flower and fruit of life, the vesica piscis and
@@ -47,20 +61,34 @@ keeps everything on your device.
 - **Snakes:** kundalini serpents (Ida and Pingala) winding up the door seam
   through seven chakras, serpents coiled round the pillars, a band of twin nagas.
 - **Hindu astrology:** a lintel of the nine grahas (Navagraha, with Rahu as the
-  serpent's head and Ketu as its tail), a band or wheel of the 27 nakshatras,
-  and a wheel of the 12 rashis.
+  serpent's head and Ketu as its tail) and a band of the 27 nakshatras.
+- **Rings round the door:** up to three at once, from the 12 zodiac signs, the
+  27 nakshatras, the 7 planets, the 22 Major Arcana, alchemical signs, the 7
+  chakras and an astrolabe's degree scale.
+- **Rays** behind the door in nine kinds: straight, wavy, flames, long and
+  short, sunburst, twin lines, beads of light, ending in stars, or set by the
+  polarity slider.
+- **Pillars** of sun and moon, or Boaz and Jachin, the black and white pillars
+  of the temple. The lintel can carry the nine grahas or the four tarot suits.
 - **Beyond the door:** a starfield with constellations and the Milky Way
-  (Akash Ganga), a long river winding to a far mountain, pure light, a void, or
-  doors inside doors without end.
-- **Bands round the frame:** stars, moon phases, tadpole swirls, lotus petals,
-  nakshatras, nagas or beads.
+  (Akash Ganga), a long river winding to a far mountain, pure light, a void,
+  doors inside doors without end, or the veil of pomegranates.
+- **18 frame ornaments:** stars, moon phases, tadpole swirls, lotus petals,
+  nakshatras, twin nagas, beads, zodiac signs, the seven planets, the four
+  elements, chakra colours, Major Arcana numbers, a ring of fire, a twisted
+  cord, a Greek key, pomegranates, roses and lilies, or a laurel wreath.
 - **Guides for drawing:** centre axis, golden rectangle and spiral, vesica
   construction, circle lattice and rule of thirds.
-- **8 palettes**, including two line-art palettes (ink on paper, chalk on slate)
-  that leave every shape open for colouring in or tracing.
-- **Meaning tab:** a short note on every symbol and choice in the current design.
-- **Saved designs**, eight starting presets (among them the Alchemist's Door
-  and the Door of Om), shuffle, undo and redo, full-screen view with pinch zoom.
+- **14 palettes**, including two line-art palettes (ink on paper, chalk on
+  slate) that leave every shape open for colouring in or tracing.
+- **Meaning tab:** a reading of the whole door: the passage from the ground up,
+  the balance of the elements and of sun and moon, the signs of the zodiac on
+  it, the tarot cards read as a spread, the numbers in it, every symbol in its
+  place, and questions to take away. Copy it or save it as a text file.
+- **Saved designs**, twelve starting presets (among them the Door of the Twelve
+  Signs, the Door of the Seven Chakras, the Fool's Door to the World, the
+  Alchemist's Door and the Door of Om), shuffle, undo and redo, full-screen
+  view with pinch zoom.
 
 ## Exports
 
@@ -71,15 +99,20 @@ The **Save** tab writes real image files:
 | PNG | 3000 × 4200 px colour picture (for the portrait shape) | printing, wallpapers, painting over |
 | Black and white PNG | pure black lines on white, no grey | stencils, tracing, engraving, laser or vinyl cutting |
 | SVG | vector drawing | Inkscape, Illustrator, Cricut, plotters; scales to any size |
+| Share | the colour PNG, through Android's share sheet | sending to another app |
 
 Text in the bundled fonts, and in your own fonts for Latin, Greek and Cyrillic
 letters, is turned into outlines, so it stays exactly as drawn in every file.
 Devanagari is drawn by the browser instead (its letters join in ways only a
 full text engine can lay out), so the SVG carries the font inside it.
-| Share | the colour PNG, through Android's share sheet | sending to another app |
+
+The black-and-white PNG ignores the colours you give symbols and parts, so the
+lines always come out black.
+
+The Meaning tab can also save its reading as a text file.
 
 On Android, PNGs go to **Pictures/Threshold** (they show up in your gallery)
-and SVGs to **Download/Threshold**. On Android 9 and older, Save opens the share
+and SVGs and readings to **Download/Threshold**. On Android 9 and older, Save opens the share
 sheet instead. In a browser, the files download.
 
 ## Install on Android
@@ -92,7 +125,8 @@ sheet instead. In a browser, the files download.
 3. Open **Threshold** from your app drawer.
 
 Your saved designs, the symbols you draw and the fonts you add are stored
-inside the app. Installing a newer APK over the
+inside the app. Designs saved in earlier versions open in this one, with their
+symbols in the same places. Installing a newer APK over the
 old one keeps them, because every build is signed with the same key (see
 `android/keystore/`). Uninstalling deletes them, so export anything you want to
 keep first.

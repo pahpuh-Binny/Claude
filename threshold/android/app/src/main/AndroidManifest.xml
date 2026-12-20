@@ -4,6 +4,8 @@
     <!-- The app works offline. WebView needs this permission to serve its
          bundled pages from an https:// address. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- a short tick when you hold a symbol to read it -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Threshold</title>
-<meta name="claude:search" content="Threshold is a visualizer for esoteric doors and gateways, made as a reference for drawing and painting. Pick an arch shape, balance a sun-to-moon polarity slider, and add sacred geometry, serpents, tadpole swirls, the nine grahas of Indian astrology, a long river beyond the door and star-filled skies. Place Hindu and alchemical symbols with their meanings, carve inscriptions in bundled or your own fonts, and draw your own symbols with compass, straightedge and flower-of-life guides. Export PNG, black-and-white PNG and SVG, with golden-ratio and vesica guides for tracing.">
+<meta name="claude:search" content="Threshold is a visualizer for esoteric doors and gateways, made as a reference for drawing and painting. Pick an arch shape, balance a sun-to-moon polarity slider, and add sacred geometry, serpents, tadpole swirls, the nine grahas of Indian astrology, a long river beyond the door and star-filled skies. Place up to seven symbols in each of seven places on the door, from 96 Hindu, alchemical, zodiac, tarot and celestial signs, each with its meaning, colour each one, and add rings of the zodiac, planets and Major Arcana, frame ornaments and rays. Hold a symbol to read what it means, get a reading of the whole door, carve inscriptions in bundled or your own fonts, and draw your own symbols with compass, straightedge and flower-of-life guides. Export PNG, black-and-white PNG and SVG.">
 <meta name="theme-color" content="#15131a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -54,8 +54,12 @@
   <div role="tabpanel" id="p-guides" hidden></div>
   <div role="tabpanel" id="p-color" hidden></div>
   <div role="tabpanel" id="p-meaning" hidden>
-    <p class="note">What the parts of this door have stood for. Change the door and this reading changes with it.</p>
+    <p class="note">A reading of this door: what each part and symbol has stood for, and how they speak to each other. Change the door and the reading changes with it.</p>
     <div id="meaning"></div>
+    <div class="exp">
+      <button type="button" class="btn" id="copyread">Copy the reading</button>
+      <button type="button" class="btn" id="saveread">Save the reading as text</button>
+    </div>
   </div>
   <div role="tabpanel" id="p-save" hidden>
     <div class="exp">
@@ -72,6 +76,19 @@
     <div id="presets" class="gal"></div>
   </div>
 </section>
+
+<dialog id="picker" aria-labelledby="pk-title">
+  <div class="pk-head"><h2 id="pk-title">Above the door</h2><button type="button" class="ico" id="pk-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <input type="search" id="pk-q" placeholder="Search a name, planet, element, card or meaning" aria-label="Search the symbols" autocomplete="off" spellcheck="false">
+  <p id="pk-count" class="note" role="status"></p>
+  <div id="pk-list"><div id="pk-special"></div><div id="pk-my"></div><div id="pk-main"></div></div>
+  <div class="pk-foot"><button type="button" class="btn main" id="pk-done">Done</button></div>
+</dialog>
+
+<dialog id="sheet" aria-labelledby="sh-title">
+  <div class="pk-head"><h2 id="sh-title"></h2><button type="button" class="ico" id="sh-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="sh-body" tabindex="-1"></div>
+</dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
