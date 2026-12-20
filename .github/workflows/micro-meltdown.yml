@@ -1,0 +1,26 @@
+name: Micro Meltdown GBA ROM
+
+on:
+  push:
+    paths:
+      - "micro-meltdown/**"
+      - ".github/workflows/micro-meltdown.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the ARM toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Build the ROM
+        working-directory: micro-meltdown
+        run: make clean && make
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: micro-meltdown
+          path: micro-meltdown/micro-meltdown.gba
