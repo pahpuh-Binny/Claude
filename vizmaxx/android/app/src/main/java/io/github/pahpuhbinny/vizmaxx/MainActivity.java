@@ -1,6 +1,7 @@
 package io.github.pahpuhbinny.vizmaxx;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -25,6 +26,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -32,6 +34,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.webkit.WebViewAssetLoader;
 
@@ -74,12 +77,14 @@ public class MainActivity extends Activity {
 
         SystemAudio.listener = (state, detail) -> runOnUiThread(() -> sendSys(state, detail));
 
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.BLACK);
-        setContentView(webView);
-
+        createWebView();
         goImmersive();
-        setUpWebView();
+
+        // Android 13+ delivers the back gesture through a callback (and Android 16 only that way).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(START_URL);
@@ -114,6 +119,13 @@ public class MainActivity extends Activity {
         if (hasFocus) goImmersive();
     }
 
+    private void createWebView() {
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.BLACK);
+        setContentView(webView);
+        setUpWebView();
+    }
+
     private void setUpWebView() {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -131,6 +143,17 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            /** The page's renderer crashed or Android reclaimed it for memory: start over with a fresh page. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != webView) return true;
+                webView = null;
+                view.destroy();
+                createWebView();
+                webView.loadUrl(START_URL);
+                return true;
             }
 
             @Override
@@ -480,12 +503,18 @@ public class MainActivity extends Activity {
         webView.saveState(outState);
     }
 
-    /** Back closes the page's open panels first, then leaves the app. */
+    /** Back on Android 12 and older; Android 13+ uses the callback registered in onCreate. */
     @Override
     @SuppressWarnings("deprecation")
+    @SuppressLint("GestureBackNavigation")
     public void onBackPressed() {
+        handleBack();
+    }
+
+    /** Back closes the page's open panels first, then leaves the app. */
+    private void handleBack() {
         if (webView == null) {
-            super.onBackPressed();
+            finish();
             return;
         }
         webView.evaluateJavascript("window.vzBack ? window.vzBack() : false", value -> {

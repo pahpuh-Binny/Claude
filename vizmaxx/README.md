@@ -27,6 +27,12 @@ What the app adds:
 
 Recordings made while using Phone audio have video only: the captured sound drives the visuals and is not saved.
 
+### Google Play
+
+`./gradlew bundlePlay` in `android/` builds `app/build/outputs/bundle/play/app-play.aab` for Google Play, signed with your private upload key. The build looks for the key in `android/keystore/upload.jks` and `android/keystore/upload.properties`; both are kept out of git. `android/play-store/LISTING.md` has the store text, the Play Console answers and the steps for a first upload, next to the icon, feature graphic and screenshots. `privacy.html` is the privacy policy page Play asks for.
+
+To have GitHub build the Play bundle too, add two repository secrets: `VIZMAXX_UPLOAD_KEYSTORE_BASE64` (the output of `base64 -w0 upload.jks`) and `VIZMAXX_UPLOAD_KEY_PASSWORD`. The `VizMaxx APK` workflow then also uploads a `VizMaxx-aab` artifact.
+
 ## What's in it
 
 | Part | What it does |
@@ -71,5 +77,6 @@ Drag on the visuals to move their centre; scroll to zoom.
 - `js/app.js`: analysis, beat detection, colour engine, renderer, visualizer overlay, presets and UI
 - `fonts/`: Chakra Petch and VT323, bundled for offline use
 - `android/`: the Android app (WebView wrapper, phone-audio capture service, sideload signing key)
+- `privacy.html`: the privacy policy for the Play listing
 
 Plain scripts with no build step, so the app also works when opened straight from disk.

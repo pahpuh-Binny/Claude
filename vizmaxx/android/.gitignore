@@ -6,3 +6,7 @@ local.properties
 .idea/
 captures/
 .kotlin/
+
+# Private Google Play upload key: keep it safe, never commit it
+keystore/upload.properties
+keystore/*.jks

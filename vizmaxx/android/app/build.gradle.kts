@@ -1,6 +1,7 @@
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.file.FileTree
+import java.util.Properties
 import javax.inject.Inject
 
 plugins {
@@ -46,16 +47,22 @@ val syncWebAssets = tasks.register<SyncWebAssets>("syncWebAssets") {
     webDir.set(layout.projectDirectory.dir("../.."))
 }
 
+// Your private Google Play upload key, if present. Never commit these files:
+// keystore/upload.properties names the key file and its passwords.
+val uploadProps = rootProject.file("keystore/upload.properties").takeIf { it.isFile }?.let { f ->
+    Properties().apply { f.inputStream().use { load(it) } }
+}
+
 android {
     namespace = "io.github.pahpuhbinny.vizmaxx"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.pahpuhbinny.vizmaxx"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -68,6 +75,14 @@ android {
             keyAlias = "vizmaxx"
             keyPassword = "vizmaxx-sideload"
         }
+        if (uploadProps != null) {
+            create("upload") {
+                storeFile = rootProject.file("keystore/" + uploadProps.getProperty("storeFile"))
+                storePassword = uploadProps.getProperty("storePassword")
+                keyAlias = uploadProps.getProperty("keyAlias")
+                keyPassword = uploadProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -77,6 +92,12 @@ android {
         }
         debug {
             signingConfig = signingConfigs.getByName("sideload")
+        }
+        // For Google Play: ./gradlew bundlePlay makes app-play.aab, signed with your upload key.
+        create("play") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.findByName("upload")
+            matchingFallbacks += listOf("release")
         }
     }
 
@@ -98,5 +119,5 @@ androidComponents {
 }
 
 dependencies {
-    implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.webkit:webkit:1.18.0")
 }

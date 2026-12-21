@@ -14,6 +14,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Set these two repository secrets to also build the Google Play bundle.
+      HAS_UPLOAD_KEY: ${{ secrets.VIZMAXX_UPLOAD_KEYSTORE_BASE64 != '' }}
     defaults:
       run:
         working-directory: vizmaxx/android
@@ -33,4 +36,22 @@ jobs:
         with:
           name: VizMaxx-apk
           path: vizmaxx/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Build Google Play bundle (only when the upload key secrets are set)
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.VIZMAXX_UPLOAD_KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.VIZMAXX_UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > keystore/upload.jks
+          printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' "$KEY_PASSWORD" "$KEY_PASSWORD" > keystore/upload.properties
+          ./gradlew --no-daemon bundlePlay
+          rm -f keystore/upload.jks keystore/upload.properties
+
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_UPLOAD_KEY == 'true'
+        with:
+          name: VizMaxx-aab
+          path: vizmaxx/android/app/build/outputs/bundle/play/app-play.aab
           if-no-files-found: error

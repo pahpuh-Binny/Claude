@@ -1,6 +1,6 @@
 package io.github.pahpuhbinny.vizmaxx;
 
-import android.annotation.TargetApi;
+import androidx.annotation.RequiresApi;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -61,7 +61,7 @@ final class SystemAudio {
     }
 
     /** Starts playback capture. Must run after the media projection's foreground service has started. */
-    @TargetApi(Build.VERSION_CODES.Q)
+    @RequiresApi(Build.VERSION_CODES.Q)
     static synchronized boolean startCapture(Context ctx, MediaProjection mp) {
         stop();
         audioManager = ctx.getSystemService(AudioManager.class);
