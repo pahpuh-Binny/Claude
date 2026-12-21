@@ -1234,18 +1234,132 @@ function tintK(K, t, lines) {
   if (lines || K.art) P.line = K.art ? col : mix(col, P.line, 0.3);
   const K2 = makeK(P, { art: K.art, lw: K.lw, p: K.p, n: K.n, sunLeft: K.sunLeft, paper: K.paper });
   K2.metal = col;
+  K2.tint = col;
   return K2;
+}
+
+/* ---------- creatures: the white butterfly, the white moth and the scarab ---------- */
+let gid = 0;
+const WHITE = '#fbf9f3';
+/* a soft halo so a white creature reads on any sky */
+const halo = (x, y, r, K) => (K.art ? '' : circ(x, y, r, `fill="${K.P.glow}" opacity=".13"`));
+/* both wings of one side, mirrored with sd = -1 (left) or 1 (right); pts in units of r */
+const wingD = (x, y, r, sd, pts) => 'M' + pts.map((p, i) => (i && i % 3 === 1 ? 'C' : '') + P2(x + sd * p[0] * r, y + p[1] * r)).join(' ').replace(/ C/g, 'C') + 'Z';
+function butterflySym(x, y, r, K) {
+  const P = K.P, wing = K.tint || WHITE, vein = K.art ? P.line : mix(wing, '#6d6a78', 0.45), ink = '#2b2832';
+  let s = halo(x, y, r * 0.98, K);
+  [-1, 1].forEach(sd => {
+    /* hind wing, then fore wing over it */
+    const fore = wingD(x, y, r, sd, [[0.05, -0.16], [0.26, -0.74], [0.82, -0.9], [0.9, -0.6], [0.96, -0.34], [0.6, -0.04], [0.05, 0.0]]), cid = 'bw' + (++gid);
+    s += `<path d="${wingD(x, y, r, sd, [[0.05, 0.02], [0.52, -0.04], [0.8, 0.28], [0.62, 0.58], [0.48, 0.8], [0.17, 0.64], [0.05, 0.26]])}" ${K.fs(wing, 0.8)}/>`;
+    s += `<path d="${fore}" ${K.fs(wing, 0.8)}/>`;
+    /* veins */
+    [[[0.08, -0.08], [0.45, -0.35], [0.82, -0.62]], [[0.08, -0.05], [0.5, -0.18], [0.86, -0.38]], [[0.08, -0.03], [0.36, -0.06], [0.56, -0.13]],
+      [[0.08, 0.06], [0.4, 0.2], [0.62, 0.5]], [[0.08, 0.1], [0.3, 0.35], [0.36, 0.66]]].forEach(([a, b, e]) => {
+      s += `<path d="M${P2(x + sd * a[0] * r, y + a[1] * r)}Q${P2(x + sd * b[0] * r, y + b[1] * r)} ${P2(x + sd * e[0] * r, y + e[1] * r)}" ${ks(K, K.lw * 0.35, vein)}/>`;
+    });
+    /* the dark tip and spots of a cabbage white */
+    if (!K.art) {
+      /* the tip is a disc cut to the wing's own outline */
+      s += `<clipPath id="${cid}"><path d="${fore}"/></clipPath>` + circ(x + sd * 0.98 * r, y - 0.86 * r, r * 0.4, `fill="${ink}" opacity=".78" clip-path="url(#${cid})"`);
+      s += circ(x + sd * 0.5 * r, y - 0.42 * r, r * 0.055, `fill="${ink}" opacity=".8"`) + circ(x + sd * 0.4 * r, y + 0.08 * r, r * 0.04, `fill="${ink}" opacity=".7"`);
+    } else s += circ(x + sd * 0.5 * r, y - 0.42 * r, r * 0.05, K.st(0.5));
+    /* clubbed antennae */
+    s += `<path d="M${P2(x + sd * 0.02 * r, y - 0.5 * r)}Q${P2(x + sd * 0.08 * r, y - 0.82 * r)} ${P2(x + sd * 0.27 * r, y - 0.93 * r)}" ${ks(K, K.lw * 0.55, P.line)}/>` + circ(x + sd * 0.28 * r, y - 0.93 * r, r * 0.035, K.dot(P.line));
+  });
+  s += `<path d="${ellD(x, y + 0.08 * r, 0.045 * r, 0.4 * r)}" ${K.fs(mix(wing, ink, 0.55), 0.5)}/>`;
+  s += `<path d="${ellD(x, y - 0.24 * r, 0.07 * r, 0.16 * r)}" ${K.fs(mix(wing, ink, 0.4), 0.5)}/>`;
+  return s + circ(x, y - 0.46 * r, r * 0.065, K.fs(mix(wing, ink, 0.5), 0.5));
+}
+function mothSym(x, y, r, K) {
+  const P = K.P, wing = K.tint || WHITE, line = K.art ? P.line : mix(wing, '#7d7488', 0.5);
+  let s = halo(x, y, r * 0.98, K);
+  [-1, 1].forEach(sd => {
+    s += `<path d="${wingD(x, y, r, sd, [[0.06, 0.04], [0.5, 0.08], [0.72, 0.3], [0.6, 0.5], [0.46, 0.68], [0.2, 0.54], [0.06, 0.3]])}" ${K.fs(mix(wing, '#e9e4d6', 0.35), 0.8)}/>`;
+    s += `<path d="${wingD(x, y, r, sd, [[0.06, -0.2], [0.34, -0.58], [0.8, -0.58], [0.96, -0.34], [0.92, -0.1], [0.56, 0.1], [0.06, 0.06]])}" ${K.fs(wing, 0.8)}/>`;
+    /* wavy cross lines, an eye-spot and the fringe */
+    [0.4, 0.66].forEach(t => {
+      const a = [x + sd * t * 0.62 * r, y - (0.5 - t * 0.1) * r], b = [x + sd * (t * 0.7 + 0.12) * r, y + (0.08 - t * 0.04) * r];
+      s += `<path d="M${P2(...a)}Q${P2((a[0] + b[0]) / 2 + sd * 0.08 * r, (a[1] + b[1]) / 2)} ${P2((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)}T${P2(...b)}" ${ks(K, K.lw * 0.35, line)}/>`;
+    });
+    s += circ(x + sd * 0.62 * r, y - 0.3 * r, r * 0.07, K.st(0.45, line)) + circ(x + sd * 0.62 * r, y - 0.3 * r, r * 0.025, K.dot(line));
+    for (let i = 0; i < 5; i++) s += circ(x + sd * (0.9 - i * 0.03) * r, y + (-0.3 + i * 0.08) * r, r * 0.016, K.dot(line));
+    /* feathered antennae */
+    const A = [x + sd * 0.03 * r, y - 0.44 * r], B = [x + sd * 0.12 * r, y - 0.74 * r], E = [x + sd * 0.34 * r, y - 0.86 * r];
+    s += `<path d="M${P2(...A)}Q${P2(...B)} ${P2(...E)}" ${ks(K, K.lw * 0.5, P.line)}/>`;
+    for (let i = 1; i < 9; i++) {
+      const t = i / 9, mt = 1 - t, px = mt * mt * A[0] + 2 * mt * t * B[0] + t * t * E[0], py = mt * mt * A[1] + 2 * mt * t * B[1] + t * t * E[1], bl = r * 0.07 * (1 - t * 0.5);
+      s += seg(px, py, px + sd * bl * 0.4, py - bl, ks(K, K.lw * 0.3, P.line)) + seg(px, py, px - sd * bl * 0.6, py - bl * 0.7, ks(K, K.lw * 0.3, P.line));
+    }
+  });
+  /* a furry body in rings */
+  s += `<path d="${ellD(x, y + 0.02 * r, 0.1 * r, 0.38 * r)}" ${K.fs(mix(wing, '#cfc6b0', 0.5), 0.6)}/>`;
+  for (let i = 0; i < 5; i++) { const yy = y + (0.02 + i * 0.07) * r; s += `<path d="M${P2(x - 0.085 * r, yy)}Q${P2(x, yy + 0.035 * r)} ${P2(x + 0.085 * r, yy)}" ${ks(K, K.lw * 0.3, line)}/>`; }
+  return s + circ(x, y - 0.4 * r, r * 0.08, K.fs(mix(wing, '#cfc6b0', 0.6), 0.5));
+}
+/* the shining scarab, Khepri, pushing up the sun */
+function scarabSym(x, y, r, K) {
+  const P = K.P, id = 'sg' + (++gid), t = K.tint;
+  const stops = t ? [mix(t, '#ffffff', 0.45), t, mix(t, '#000000', 0.45)] : ['#3fd1a0', '#1d8a64', '#1f5f86', '#c9a53a'];
+  let s = K.art ? '' : `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${stops.map((c, i) => `<stop offset="${f(i / (stops.length - 1))}" stop-color="${c}"/>`).join('')}</linearGradient></defs>`;
+  const shell = `url(#${id})`, leg = K.art ? P.line : t ? mix(t, '#000000', 0.55) : '#163b35', R = v => v * r;
+  /* the sun disc between the forelegs */
+  s += circ(x, y - R(0.8), R(0.15), K.fs(P.sol, 0.7));
+  /* six legs, toothed at the front */
+  [-1, 1].forEach(sd => {
+    [[[0.3, -0.3], [0.56, -0.44], [0.2, -0.76]], [[0.36, 0.0], [0.72, -0.02], [0.86, 0.3]], [[0.34, 0.44], [0.64, 0.56], [0.7, 0.9]]].forEach(pts => {
+      s += `<path d="M${pts.map(p => P2(x + sd * R(p[0]), y + R(p[1]))).join('L')}" ${ks(K, R(0.05), leg)} stroke-linecap="round" stroke-linejoin="round"/>`;
+    });
+    for (let i = 0; i < 3; i++) s += seg(x + sd * R(0.5 - i * 0.1), y - R(0.5 + i * 0.08), x + sd * R(0.58 - i * 0.1), y - R(0.46 + i * 0.08), ks(K, R(0.025), leg));
+  });
+  const fill = K.art ? `fill="${K.paper}"` : `fill="${shell}"`, edge = `stroke="${P.line}" stroke-width="${f(K.lw * 0.8)}"`;
+  /* wing cases, the shield behind the head, and the head with its toothed edge */
+  [-1, 1].forEach(sd => {
+    s += `<path d="M${P2(x, y - R(0.1))}L${P2(x, y + R(0.8))}C${P2(x + sd * R(0.22), y + R(0.82))} ${P2(x + sd * R(0.44), y + R(0.6))} ${P2(x + sd * R(0.44), y + R(0.3))}C${P2(x + sd * R(0.45), y + R(0.04))} ${P2(x + sd * R(0.36), y - R(0.1))} ${P2(x, y - R(0.1))}Z" ${fill} ${edge}/>`;
+    [0.12, 0.24, 0.34].forEach(v => { s += `<path d="M${P2(x + sd * R(v), y - R(0.04))}Q${P2(x + sd * R(v + 0.05), y + R(0.36))} ${P2(x + sd * R(v * 0.7), y + R(0.72))}" fill="none" stroke="${K.art ? P.line : '#0d2b2a'}" stroke-width="${f(K.lw * 0.3)}" opacity=".5"/>`; });
+  });
+  s += `<path d="M${P2(x - R(0.37), y - R(0.1))}C${P2(x - R(0.43), y - R(0.3))} ${P2(x - R(0.3), y - R(0.45))} ${P2(x, y - R(0.46))}C${P2(x + R(0.3), y - R(0.45))} ${P2(x + R(0.43), y - R(0.3))} ${P2(x + R(0.37), y - R(0.1))}Z" ${fill} ${edge}/>`;
+  s += `<path d="M${P2(x - R(0.2), y - R(0.44))}Q${P2(x - R(0.23), y - R(0.6))} ${P2(x - R(0.11), y - R(0.64))}L${P2(x - R(0.06), y - R(0.59))}L${P2(x, y - R(0.66))}L${P2(x + R(0.06), y - R(0.59))}L${P2(x + R(0.11), y - R(0.64))}Q${P2(x + R(0.23), y - R(0.6))} ${P2(x + R(0.2), y - R(0.44))}Z" ${fill} ${edge}/>`;
+  /* the shine */
+  if (!K.art) {
+    [-1, 1].forEach(sd => { s += `<ellipse cx="${f(x + sd * R(0.21))}" cy="${f(y + R(0.2))}" rx="${f(R(0.045))}" ry="${f(R(0.24))}" transform="rotate(${sd * 8} ${P2(x + sd * R(0.21), y + R(0.2))})" fill="#ffffff" opacity=".5"/>`; });
+    s += `<ellipse cx="${f(x - R(0.12))}" cy="${f(y - R(0.32))}" rx="${f(R(0.11))}" ry="${f(R(0.035))}" transform="rotate(-14 ${P2(x - R(0.12), y - R(0.32))})" fill="#ffffff" opacity=".45"/>`;
+    s += circ(x - R(0.05), y - R(0.86), R(0.04), 'fill="#ffffff" opacity=".6"');
+  }
+  return s;
+}
+
+/* ---------- pictures you upload ---------- */
+/* While the picture is shown live it points at a short blob address; an export
+   carries the whole picture inside the file instead. */
+let EMBED = false;
+const imgHref = im => (EMBED || !im.url ? im.data : im.url);
+function imgSym(id, x, y, r, K) {
+  const im = T.IMGS && T.IMGS[id];
+  if (!im) return circ(x, y, r * 0.8, `fill="none" stroke="${K.P.line}" stroke-width="${f(K.lw)}" stroke-dasharray="${f(r * 0.12)} ${f(r * 0.1)}"`);
+  const href = imgHref(im);
+  if (im.shape === 'plain') {
+    return `<image href="${href}" x="${f(x - r)}" y="${f(y - r)}" width="${f(2 * r)}" height="${f(2 * r)}" preserveAspectRatio="xMidYMid meet"/>`;
+  }
+  const cid = 'ic' + (++gid), ri = r * 0.9;
+  return `<clipPath id="${cid}"><circle cx="${f(x)}" cy="${f(y)}" r="${f(ri)}"/></clipPath>` +
+    `<image href="${href}" x="${f(x - ri)}" y="${f(y - ri)}" width="${f(2 * ri)}" height="${f(2 * ri)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>` +
+    circ(x, y, ri, `fill="none" stroke="${K.tint || K.metal}" stroke-width="${f(Math.max(K.lw * 1.4, r * 0.07))}"`) + circ(x, y, r * 0.98, K.st(0.5));
 }
 
 function sym(kind, x, y, r, K) {
   if (!kind) return '';
   if (kind.startsWith('my')) return mySym(kind, x, y, r, K);
+  if (kind.startsWith('img')) return imgSym(kind, x, y, r, K);
   if (ARCANA[kind]) return cardSym(kind, x, y, r, K);
   if (PLAIN[kind]) return PLAIN[kind](x, y, r, K);
   if (ZOD[kind]) return zodSym(kind, x, y, r, K);
   switch (kind) {
     case 'sun': return sunSym(x, y, r, K);
     case 'moon': return moonSym(x, y, r, K);
+    case 'butterfly': return butterflySym(x, y, r, K);
+    case 'moth': return mothSym(x, y, r, K);
+    case 'scarab': return scarabSym(x, y, r, K);
     case 'conj': return conjSym(x, y, r, K);
     case 'eclipse': return eclipseSym(x, y, r, K);
     case 'star': return starSym(x, y, r, K);
@@ -1679,6 +1793,11 @@ function beyondFill(kind, L, K, st, u) {
     return s;
   };
   if (kind === 'void') return rect(K.art ? K.paper : '#000000');
+  if (kind === 'image') {
+    const im = T.IMGS && T.IMGS[st.beyondImg];
+    if (im) return rect(K.art ? K.paper : P.inner) + `<image href="${imgHref(im)}" x="${f(x0)}" y="${f(y0)}" width="${f(w)}" height="${f(h)}" preserveAspectRatio="xMidYMid slice"/>`;
+    kind = 'stars';
+  }
   if (kind === 'veil') {
     const yv = gy - h * 0.17, cloth = mix(P.stone, P.sol, 0.22), N = 9;
     let s = rect(K.art ? K.paper : mix(P.inner, P.luna, 0.28), yv - 12, gy - yv + 12);
@@ -2085,6 +2204,7 @@ function paletteOf(st) {
 const listOf = (st, k) => (Array.isArray(st[k]) ? st[k] : []).filter(Boolean).slice(0, 7);
 
 T.render = (st, opt = {}) => {
+  EMBED = !!opt.embed;
   const L = layout(st), P = paletteOf(st), art = !!(st.art || P.art);
   const sky = P.art ? P.skySol : mix(P.skySol, P.skyLuna, st.polarity);
   const K = makeK(P, { art, lw: 2.3 * st.weight, p: st.polarity, n: st.points, sunLeft: st.sunLeft, paper: sky });
@@ -2104,6 +2224,9 @@ T.render = (st, opt = {}) => {
 
   let s = `<rect width="${W}" height="${H}" fill="${sky}"/>`;
   if (!art) s += `<rect width="${W}" height="${f(gy)}" fill="url(#${u}sk)"/>`;
+  /* a picture of your own for the sky, laid over the colour (not in line art) */
+  const skyIm = !art && st.skyImg && T.IMGS && T.IMGS[st.skyImg];
+  if (skyIm) s += `<image href="${imgHref(skyIm)}" x="0" y="0" width="${W}" height="${f(gy)}" preserveAspectRatio="xMidYMid slice" opacity="${f(st.skyImgAlpha == null ? 0.85 : st.skyImgAlpha)}"/>`;
 
   /* Milky Way: the river of the sky */
   if (st.milky) {

@@ -496,7 +496,24 @@ T.SYM = {
   ankh: { n: 'Ankh', inl: 'the ankh', w: 'Ankh', g: 'emblems', el: ['spirit'], pole: 'sol',
     short: 'The Egyptian sign of life, shaped like a key.',
     long: 'The ankh, the Egyptian sign of life, is a loop over a tau cross; gods hold it to the lips of kings. The Emperor holds it as his sceptre. Its origin is debated, a sandal strap or a knotted band, but in the tarot it is the key of life.',
-    kw: 'life and its key', ask: 'What gives you life, and which door does it open?' }
+    kw: 'life and its key', ask: 'What gives you life, and which door does it open?' },
+
+  /* ---------- creatures ---------- */
+  butterfly: { n: 'White butterfly', inl: 'a white butterfly', w: 'Butterfly', g: 'creatures', el: ['air', 'spirit'], pole: 'luna',
+    tags: 'psyche soul chrysalis wings insect bug',
+    short: 'The soul set free: what went into the chrysalis comes out with wings.',
+    long: 'In Greek, psyche means both the soul and the butterfly, and Psyche, the mortal who loved Eros and was made a goddess, is shown with butterfly wings. The caterpillar dissolves inside the chrysalis before it flies, so the butterfly stands for rebirth and the soul leaving the body. In many folk traditions a white butterfly is a soul passing by, or a visit from someone who has died. Zhuangzi dreamed he was a butterfly, and woke not knowing whether he was a man who had dreamed of being a butterfly or a butterfly dreaming of being a man.',
+    kw: 'the soul set free', ask: 'What in you is in the chrysalis now, dissolving so it can change?' },
+  moth: { n: 'White moth', inl: 'a white moth', w: 'Moth', g: 'creatures', el: ['air'], pole: 'luna',
+    tags: 'night bug insect candle flame moonlight',
+    short: 'The night flyer drawn to the flame: longing for the light.',
+    long: 'The moth is the butterfly’s night twin: it flies by moonlight and is drawn to any flame. In Attar’s Conference of the Birds, three moths go to a candle. The first sees it from afar and the second singes its wings, and each comes back to tell the others what it saw. The third flies into the flame and is consumed, and only that one, the teacher says, knows the candle. Sufi poets use the moth for the soul that gives itself up for love of the divine. A white moth at night is often taken as a messenger, or a soul looking for the way home.',
+    kw: 'longing for the light', ask: 'What flame are you circling, and are you ready to go into it?' },
+  scarab: { n: 'Scarab', inl: 'the scarab', w: 'Scarab', g: 'creatures', el: ['earth', 'fire'], pole: 'sol',
+    tags: 'shiny beetle iridescent jewel khepri egypt bug insect sun',
+    short: 'The shining beetle that rolls the sun up out of the night.',
+    long: 'Khepri, the Egyptian god of the rising sun, is a scarab beetle. As the beetle rolls its ball of earth, Khepri rolls the sun up into the sky each morning. Young beetles seemed to come out of the ball by themselves, so the scarab stood for life that makes itself. Its name comes from kheper, “to come into being” or “to change form”. A heart scarab was laid over the heart of the dead, asking the heart not to speak against them when it was weighed against the feather of truth. Drawn here with a shell that shines green, blue and gold.',
+    kw: 'rebirth with each dawn', ask: 'What are you bringing into being, one push at a time?' }
 };
 T.SYM_GROUPS = [
   ['sky', 'Sun, moon and stars'],
@@ -506,7 +523,8 @@ T.SYM_GROUPS = [
   ['alchemy', 'Alchemy'],
   ['major', 'Tarot: the Major Arcana'],
   ['suits', 'Tarot: the four suits'],
-  ['emblems', 'Tarot: emblems']
+  ['emblems', 'Tarot: emblems'],
+  ['creatures', 'Creatures']
 ];
 /* [id, name] pairs, for anything that wants a flat list. */
 T.SYMBOLS = Object.keys(T.SYM).map(k => [k, T.SYM[k].n]);
@@ -535,7 +553,8 @@ T.SLOT_KEYS = Object.keys(T.SLOTS);
 T.PAIRS = [['sun', 'moon'], ['sulfur', 'mercury'], ['fire', 'water'], ['iron', 'copper'], ['gold', 'mercury'],
   ['shankha', 'chakra'], ['trishula', 'damaru'], ['air', 'earth'], ['kalasha', 'kalasha'], ['diya', 'diya'], ['lotus', 'lotus'],
   ['suncard', 'mooncard'], ['magician', 'priestess'], ['emperor', 'empress'], ['wands', 'cups'], ['swords', 'pentacles'],
-  ['rose', 'lily'], ['leo', 'cancer'], ['rahu', 'ketu'], ['aries', 'libra']];
+  ['rose', 'lily'], ['leo', 'cancer'], ['rahu', 'ketu'], ['aries', 'libra'],
+  ['butterfly', 'moth'], ['scarab', 'butterfly']];
 /* Kept out of shuffle: chosen on purpose only. */
 T.NO_SHUFFLE = ['svastika', 'devil', 'death', 'tower'];
 
@@ -731,11 +750,13 @@ T.NOTES = {
     light: 'Beyond the door: light.',
     void: 'Beyond the door: nothing yet, the dark before creation.',
     infinite: 'Beyond the door, another door: a door within a door within a door.',
-    veil: 'Beyond the door hangs the veil of the High Priestess, patterned with pomegranates and palms; under its hem a strip of water shows. What lies behind is glimpsed, never seen whole.'
+    veil: 'Beyond the door hangs the veil of the High Priestess, patterned with pomegranates and palms; under its hem a strip of water shows. What lies behind is glimpsed, never seen whole.',
+    image: 'Beyond the door: a picture of your own, the place this door leads to.'
   },
   beyondKw: {
     stars: 'the night sky', river: 'a long river running to a far mountain', light: 'light', void: 'the void, the dark before creation',
-    infinite: 'another door, and another', veil: 'the veil of pomegranates, with water glimpsed beneath its hem'
+    infinite: 'another door, and another', veil: 'the veil of pomegranates, with water glimpsed beneath its hem',
+    image: 'a place of your own choosing'
   },
   beyondAsk: {
     stars: 'What would you go out into the night to find?',
@@ -743,7 +764,8 @@ T.NOTES = {
     light: 'What are you ready to carry into the light?',
     void: 'What would you make if you began from nothing?',
     infinite: 'Which door inside a door have you not yet opened?',
-    veil: 'What lies behind the veil that you sense but cannot yet see?'
+    veil: 'What lies behind the veil that you sense but cannot yet see?',
+    image: 'Why this place? What waits for you there?'
   },
   floor: 'Black and white squares: day and night underfoot, so every step lands on one or the other.',
   steps: 'Steps up to the threshold: a door you rise to.',
@@ -777,7 +799,7 @@ T.NAMES = {
   sol: ['Golden', 'Burning', 'Noonday', 'Rising', 'Radiant'],
   union: ['Wedded', 'Twilight', 'Twofold', 'Eclipsed', 'Balanced'],
   luna: ['Silver', 'Veiled', 'Midnight', 'Tidal', 'Dreaming'],
-  beyond: { stars: 'Night', river: 'River', light: 'Dawn', void: 'Abyss', infinite: 'Mirror', veil: 'Veil' }
+  beyond: { stars: 'Night', river: 'River', light: 'Dawn', void: 'Abyss', infinite: 'Mirror', veil: 'Veil', image: 'Dream' }
 };
 
 T.DEFAULT = {
@@ -787,6 +809,7 @@ T.DEFAULT = {
   pillars: true, pillarStyle: 'sunmoon', serpents: 'kundalini', leaves: 'panels', open: 0.22, steps: 3, floor: true, beyond: 'stars',
   crown: ['conj'], heart: ['shatkona'], leafL: [], leafR: [], pillarL: ['auto'], pillarR: ['auto'], below: [],
   tints: {}, symTint: null, colors: { rays: null, ring: null, band: null }, custom: {},
+  beyondImg: null, skyImg: null, skyImgAlpha: 0.85,
   points: 7, rays: 24, rayStyle: 'auto', texts: [],
   stars: 0.6, constellations: true, milky: false, luminaries: true, phases: true, wheel: [],
   guides: { axis: false, golden: false, vesica: false, lattice: false, thirds: false }, guideAlpha: 0.75,

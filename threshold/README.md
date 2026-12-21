@@ -18,7 +18,7 @@ keeps everything on your device.
 - **Door shapes:** flat lintel, round, pointed, lancet, horseshoe, ogee,
   trefoil, gable, stepped (ziggurat), keyhole, moon gate and vesica, with up to
   6 nested frames in golden, √2, √3, √5 or double-square proportions.
-- **96 symbols, each with its meaning.** Seven places on the door hold up to
+- **99 symbols, each with its meaning.** Seven places on the door hold up to
   seven symbols each: above the door, down the seam where the doors meet, on
   the left and right doors, on each pillar (the first crowns it, the rest run
   down the shaft) and on the ground before the door.
@@ -37,6 +37,8 @@ keeps everything on your device.
     ouroboros, the philosophers' stone and the four colours of the Great Work.
   - Tarot: the 22 Major Arcana, the four suits and five emblems (lemniscate,
     pomegranate, rose, lily, ankh).
+  - Creatures: a white butterfly (Psyche, the soul), a white moth (the moth and
+    the flame) and a shining scarab (Khepri, who rolls the sun up each dawn).
 - **Every symbol shows its meaning.** The list under each place and the
   symbol picker give a short description under every name. Hold a symbol
   (in the picker, or on the picture itself) or tap ⓘ to open its full
@@ -52,6 +54,12 @@ keeps everything on your device.
   construction lines that never print; repeat round the centre up to 12 times
   and mirror. Pinch to zoom in for detail. Your symbols go anywhere a built-in
   one can, with a meaning you write.
+- **Pictures of your own.** Add a photo, drawing or scan and place it like a
+  symbol, as a round medallion or as it is (cut-outs with a see-through
+  background keep their shape). Name it and write what it means, and that
+  shows when you hold it and in the reading. A picture can also fill the view
+  beyond the door or lie over the sky. Pictures are shrunk to at most 1600
+  pixels across and kept inside the app.
 - **Text on the door:** up to four inscriptions over the arch, on a tablet,
   across the doors, on the step, down the pillars or as a caption, in 10 fonts
   (Roman capitals, blackletter, uncial, old print, script, Devanagari) or a
@@ -72,7 +80,8 @@ keeps everything on your device.
   of the temple. The lintel can carry the nine grahas or the four tarot suits.
 - **Beyond the door:** a starfield with constellations and the Milky Way
   (Akash Ganga), a long river winding to a far mountain, pure light, a void,
-  doors inside doors without end, or the veil of pomegranates.
+  doors inside doors without end, the veil of pomegranates, or a picture of
+  your own.
 - **18 frame ornaments:** stars, moon phases, tadpole swirls, lotus petals,
   nakshatras, twin nagas, beads, zodiac signs, the seven planets, the four
   elements, chakra colours, Major Arcana numbers, a ring of fire, a twisted
@@ -107,7 +116,11 @@ Devanagari is drawn by the browser instead (its letters join in ways only a
 full text engine can lay out), so the SVG carries the font inside it.
 
 The black-and-white PNG ignores the colours you give symbols and parts, so the
-lines always come out black.
+lines always come out black. Pictures you add come out in it as black and
+white shapes, and a sky picture is left out of it, as it is in line art.
+
+Pictures you add are carried inside the PNG and SVG files, so the files work on
+their own.
 
 The Meaning tab can also save its reading as a text file.
 
@@ -124,8 +137,8 @@ sheet instead. In a browser, the files download.
    (for example Chrome or Files). Allow it, then tap **Install**.
 3. Open **Threshold** from your app drawer.
 
-Your saved designs, the symbols you draw and the fonts you add are stored
-inside the app. Designs saved in earlier versions open in this one, with their
+Your saved designs, the symbols you draw, the pictures and the fonts you add
+are stored inside the app. Designs saved in earlier versions open in this one, with their
 symbols in the same places. Installing a newer APK over the
 old one keeps them, because every build is signed with the same key (see
 `android/keystore/`). Uninstalling deletes them, so export anything you want to

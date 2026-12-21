@@ -159,13 +159,21 @@ public class MainActivity extends Activity {
                     pendingChooser.onReceiveValue(null);
                 }
                 pendingChooser = callback;
-                // Font files come with many different types, so allow any file
-                // and let the page check it.
+                // Pictures open the gallery. Font files come with many
+                // different types, so for those allow any file and let the
+                // page check it.
+                boolean picture = false;
+                String[] accept = params.getAcceptTypes();
+                if (accept != null) {
+                    for (String type : accept) {
+                        if (type != null && type.trim().startsWith("image/")) picture = true;
+                    }
+                }
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("*/*");
+                pick.setType(picture ? "image/*" : "*/*");
                 try {
-                    startActivityForResult(Intent.createChooser(pick, "Choose a font file"), PICK_FILE);
+                    startActivityForResult(Intent.createChooser(pick, picture ? "Choose a picture" : "Choose a font file"), PICK_FILE);
                 } catch (ActivityNotFoundException e) {
                     pendingChooser = null;
                     callback.onReceiveValue(null);

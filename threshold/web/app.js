@@ -13,7 +13,7 @@ const store = {
 const MAX = 7;
 const isPil = k => k === 'pillarL' || k === 'pillarR';
 const isLeaf = k => k === 'leafL' || k === 'leafR';
-const known = id => !!(T.SYM[id] || (T.MY && T.MY[id]));
+const known = id => !!(T.SYM[id] || (T.MY && T.MY[id]) || (T.IMGS && T.IMGS[id]));
 const optIds = list => list.map(o => o[0]);
 
 /* Designs from earlier versions: one symbol per place as a string (1.0 and 1.1),
@@ -49,6 +49,11 @@ function normalize(s) {
   if (s.pillarStyle !== 'bj') s.pillarStyle = 'sunmoon';
   if (!optIds(T.RAY_STYLES).includes(s.rayStyle)) s.rayStyle = 'auto';
   if (!optIds(T.BANDS).includes(s.band)) s.band = 'none';
+  const pic = id => (typeof id === 'string' && T.IMGS && T.IMGS[id] ? id : null);
+  s.beyondImg = pic(s.beyondImg);
+  s.skyImg = pic(s.skyImg);
+  if (s.beyond === 'image' && !s.beyondImg) s.beyond = 'stars';
+  s.skyImgAlpha = Math.min(1, Math.max(0.1, +s.skyImgAlpha || 0.85));
   s.v = 3;
   return s;
 }
@@ -75,7 +80,8 @@ const C = {
     { k: 'serpents', t: 'seg', label: 'Serpents', opts: [['none', 'None'], ['kundalini', 'Kundalini up the doors'], ['pillars', 'Coiled round the pillars']] },
     { k: 'leaves', t: 'seg', label: 'Doors', opts: [['none', 'Open archway'], ['plain', 'Plain'], ['panels', 'Panelled'], ['studs', 'Studded']] },
     { k: 'open', t: 'range', label: 'Doors open', min: 0, max: 1, step: 0.01, fmt: pct },
-    { k: 'beyond', t: 'seg', label: 'Beyond the door', opts: [['stars', 'Night sky'], ['river', 'Long river'], ['light', 'Light'], ['void', 'Void'], ['infinite', 'Door in a door'], ['veil', 'Veil of pomegranates']] },
+    { k: 'beyond', t: 'seg', label: 'Beyond the door', opts: [['stars', 'Night sky'], ['river', 'Long river'], ['light', 'Light'], ['void', 'Void'], ['infinite', 'Door in a door'], ['veil', 'Veil of pomegranates'], ['image', 'Your picture']] },
+    { k: 'beyondImg', t: 'pics', label: 'The picture beyond the door', note: 'Open the doors to see more of it.' },
     { k: 'steps', t: 'range', label: 'Steps up to the door', min: 0, max: 6, step: 1 },
     { k: 'floor', t: 'toggle', label: 'Checkered floor' }
   ],
@@ -103,7 +109,9 @@ const C = {
     { k: 'wheel', t: 'multi', label: 'Rings round the door', opts: T.RINGS, max: 3, note: 'Pick up to three. The first you pick is the outer ring.' },
     { k: 'colors.ring', t: 'tint', label: 'Colour of the rings' },
     { k: 'sunLeft', t: 'toggle', label: 'Sun on the left, moon on the right' },
-    { t: 'btn', id: 'reseed', label: 'Scatter new stars' }
+    { t: 'btn', id: 'reseed', label: 'Scatter new stars' },
+    { k: 'skyImg', t: 'pics', label: 'A picture for the sky', none: true, note: 'Laid over the sky behind the stars. Line art leaves it out.' },
+    { k: 'skyImgAlpha', t: 'range', label: 'Picture strength', min: 0.1, max: 1, step: 0.01, fmt: pct }
   ],
   guides: [
     { k: 'guides.axis', t: 'toggle', label: 'Centre axis and springline' },
@@ -168,6 +176,8 @@ function controlHTML(c) {
       return `<h2>${esc(c.text)}</h2>`;
     case 'note':
       return `<p class="note">${esc(c.text)}</p>`;
+    case 'pics':
+      return `<fieldset class="pics" data-pk="${c.k}"${c.none ? ' data-none="1"' : ''}><legend>${esc(c.label)}</legend>${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}<div class="picrow"></div></fieldset>`;
     case 'symbols':
       return '<div id="symui"></div>';
     case 'text':
@@ -191,8 +201,8 @@ function snap() {
   future = [];
   syncUndo();
 }
-function undo() { if (!past.length) return; future.push(clone(st)); st = past.pop(); syncUI(); draw(); }
-function redo() { if (!future.length) return; past.push(clone(st)); st = future.pop(); syncUI(); draw(); }
+function undo() { if (!past.length) return; future.push(clone(st)); st = normalize(past.pop()); syncUI(); draw(); }
+function redo() { if (!future.length) return; past.push(clone(st)); st = normalize(future.pop()); syncUI(); draw(); }
 function syncUndo() { $('undo').disabled = !past.length; $('redo').disabled = !future.length; }
 
 function makeName(s) {
@@ -258,8 +268,24 @@ function syncUI() {
   syncPolarity();
   const P = T.PALETTES.find(p => p.id === st.palette);
   $('c-art').disabled = !!(P && P.art);
+  renderPics();
   renderPlace();
   renderTexts();
+}
+/* rows of your pictures, to put one beyond the door or in the sky */
+const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+function renderPics() {
+  const list = T.Images.list();
+  document.querySelectorAll('#panel [data-pk]').forEach(fs => {
+    const k = fs.dataset.pk, cur = getK(k) || '';
+    fs.hidden = k === 'beyondImg' && st.beyond !== 'image';
+    fs.querySelector('.picrow').innerHTML =
+      (fs.dataset.none ? `<button type="button" class="pic none" data-pic="" aria-pressed="${!cur}">None</button>` : '') +
+      list.map(im => `<button type="button" class="pic" data-pic="${im.id}" aria-pressed="${cur === im.id}" aria-label="${esc(im.name)}" title="${esc(im.name)}"><img src="${im.url || im.data}" alt=""></button>`).join('') +
+      `<button type="button" class="pic up" data-pup="${k}" aria-label="Add a picture">${PLUS_SVG}<span>Add</span></button>`;
+  });
+  const a = $('c-skyImgAlpha');
+  if (a) a.closest('.rng').hidden = !st.skyImg;
 }
 /* the swatch rows in the panel */
 function syncTints() {
@@ -284,10 +310,27 @@ function syncPolarity() {
 const panel = $('panel');
 let rangeArmed = false;
 panel.addEventListener('click', e => {
+  const pc = e.target.closest('button[data-pic]');
+  if (pc) {
+    const k = pc.closest('[data-pk]').dataset.pk, v = pc.dataset.pic || null;
+    if ((getK(k) || null) === v) return;
+    snap(); setK(k, v);
+    if (k === 'beyondImg' && v) st.beyond = 'image';
+    syncUI(); draw();
+    return;
+  }
+  const pu = e.target.closest('button[data-pup]');
+  if (pu) { uploadFor({ kind: pu.dataset.pup === 'beyondImg' ? 'beyond' : 'sky' }); return; }
   const b = e.target.closest('button[data-v]');
   if (b && b.closest('[data-k]')) {
     const k = b.closest('[data-k]').dataset.k;
     if (String(getK(k)) === b.dataset.v) return;
+    if (k === 'beyond' && b.dataset.v === 'image' && !st.beyondImg) {
+      const last = T.Images.list().pop();
+      if (!last) { uploadFor({ kind: 'beyond' }); return; }
+      snap(); st.beyond = 'image'; st.beyondImg = last.id; syncUI(); draw();
+      return;
+    }
     snap();
     setK(k, b.dataset.v);
     if (k === 'palette') { const P = T.PALETTES.find(p => p.id === b.dataset.v); if (P && P.art) st.art = true; }
@@ -413,7 +456,12 @@ const myD = m => ({
   short: m.note || 'A symbol you drew yourself.',
   long: m.note || 'A symbol you drew yourself. Edit it and write what it means to you, and that shows here.'
 });
-const symD = id => T.SYM[id] || (T.MY && T.MY[id] ? myD(T.MY[id]) : null);
+const imgD = m => ({
+  n: m.name || 'My picture', el: [], pole: null, my: true, pic: true, kw: 'a picture of your own',
+  short: m.note || 'A picture you added.',
+  long: m.note || 'A picture you added. Write what it means to you, and that shows here and in the reading.'
+});
+const symD = id => T.SYM[id] || (T.MY && T.MY[id] ? myD(T.MY[id]) : T.IMGS && T.IMGS[id] ? imgD(T.IMGS[id]) : null);
 const symName = (id, k) => (id === 'auto' ? autoName(k) : (symD(id) || { n: id }).n);
 const symShort = (id, k) => (id === 'auto' ? (st.pillarStyle === 'bj' ? 'Lilies crown the pillar, as on the bronze pillars of the temple.' : T.AUTO.short) : (symD(id) || { short: '' }).short);
 const symIcon = (id, k, tint) => T.symIcon(id === 'auto' ? autoId(k) : id, st.points, tint);
@@ -484,7 +532,7 @@ function renderPlace() {
         `<button type="button" class="x" data-rm="${i}" aria-label="Take ${esc(symName(id, place))} off the door">${X_SVG}</button></div>`;
     }).join('') + '</div>' +
     `<div class="row prow2"><button type="button" class="btn main" id="addsym"${list.length >= MAX ? ' disabled' : ''}>${list.length ? 'Add another symbol' : 'Add a symbol'}</button>` +
-    '<button type="button" class="btn dashed" id="drawnew">Draw your own</button></div>' +
+    `<button type="button" class="btn dashed" id="drawnew">Draw your own</button><button type="button" class="btn dashed" id="addpic"${list.length >= MAX ? ' disabled' : ''}>Add a picture</button></div>` +
     (list.length >= MAX ? `<p class="note">${esc(S.n)} holds seven, the most there is room for. Take one off to add another.</p>` : '');
 }
 function openEditor(id) {
@@ -511,6 +559,7 @@ $('p-symbols').addEventListener('click', e => {
   if (b.dataset.place) { place = b.dataset.place; renderPlace(); return; }
   if (b.id === 'addsym') { openPicker(place); return; }
   if (b.id === 'drawnew') { openEditor(null); return; }
+  if (b.id === 'addpic') { uploadFor({ kind: 'place', k: place }); return; }
   if (b.id === 'readit') { showTab('meaning'); return; }
   if (b.dataset.open != null) { openSheet({ k: place, i: +b.dataset.open, from: 'list' }); return; }
   if (b.dataset.rm != null) {
@@ -542,6 +591,7 @@ function onHold(root, sel, fn) {
 const pk = $('picker');
 let pkSlot = 'crown', pkMine = '';
 function symMeta(d) {
+  if (d.pic) return 'Your own picture';
   if (d.my) return 'Your own symbol';
   const els = d.el.map(e => T.ELEMENTS[e].n).join(' and ');
   if (d.num != null) return [T.ROMAN[d.num], d.heb, d.astro].join(' \u00b7 ');
@@ -555,17 +605,21 @@ function buildPicker() {
   if (!$('pk-main').childElementCount) {
     $('pk-main').innerHTML = T.SYM_GROUPS.map(([g, label]) => `<section><h3>${esc(label)}</h3>` + Object.keys(T.SYM).filter(id => T.SYM[id].g === g).map(id => {
       const d = T.SYM[id];
-      return prow(id, d, symMeta(d), [d.n, d.w, d.short, d.kw, d.heb, d.astro, d.up, label, ...d.el].filter(Boolean).join(' '));
+      return prow(id, d, symMeta(d), [d.n, d.w, d.short, d.kw, d.tags, d.heb, d.astro, d.up, label, ...d.el].filter(Boolean).join(' '));
     }).join('') + '</section>').join('');
   }
   /* the sun or moon on top of a pillar, and your own symbols, change between visits */
   $('pk-special').innerHTML = isPil(pkSlot) ? `<section><h3>On top of the pillar</h3>${prow('auto', { n: autoName(pkSlot), short: symShort('auto', pkSlot) }, 'Always first, on top', 'sun moon top finial lily auto')}</section>` : '';
-  const mine = T.mySymbols(), sig = mine.map(m => m.id + m.name).join() + st.points;
+  const mine = T.mySymbols(), pics = T.Images.list();
+  const sig = mine.map(m => m.id + m.name).join() + '|' + pics.map(m => m.id + m.name + m.shape + (m.note || '').length).join() + st.points;
   if (sig !== pkMine) {
     pkMine = sig;
     $('pk-my').innerHTML = '<section><h3>My symbols</h3>' + mine.map(m => prow(m.id, myD(m), 'Your own symbol', [m.name, m.note, 'my own custom'].join(' '))).join('') +
       '<button type="button" class="prow drawrow" id="pk-draw"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="#e8b04a" stroke-width="3" stroke-dasharray="5 6"/><path d="M50 34v32M34 50h32" stroke="#e8b04a" stroke-width="5" stroke-linecap="round"/></svg>' +
-      '<span class="pt"><b>Draw a new symbol</b><span>With compass, straightedge and sacred-geometry guides.</span></span></button></section>';
+      '<span class="pt"><b>Draw a new symbol</b><span>With compass, straightedge and sacred-geometry guides.</span></span></button></section>' +
+      '<section><h3>My pictures</h3>' + pics.map(m => prow(m.id, imgD(m), 'Your own picture', [m.name, m.note, 'my own picture photo image upload'].join(' '))).join('') +
+      '<button type="button" class="prow drawrow" id="pk-pic"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="22" y="26" width="56" height="48" rx="6" fill="none" stroke="#e8b04a" stroke-width="3" stroke-dasharray="5 6"/><path d="M50 38v24M38 50h24" stroke="#e8b04a" stroke-width="5" stroke-linecap="round"/></svg>' +
+      '<span class="pt"><b>Add a picture</b><span>A photo, drawing or scan of your own, to place like a symbol.</span></span></button></section>';
   }
 }
 function syncPicker(msg) {
@@ -603,6 +657,11 @@ function toggleIn(k, id) {
 }
 $('pk-list').addEventListener('click', e => {
   if (e.target.closest('#pk-draw')) { openEditor(null); return; }
+  if (e.target.closest('#pk-pic')) {
+    if (st[pkSlot].length >= MAX) { syncPicker(`${T.SLOTS[pkSlot].n} holds ${MAX} at most: take one off first.`); return; }
+    uploadFor({ kind: 'picker', k: pkSlot });
+    return;
+  }
   const row = e.target.closest('.prow[data-id]');
   if (!row) return;
   const id = row.dataset.id;
@@ -647,28 +706,36 @@ function renderSheet() {
   if (placed) { const n = st[k].length; h += `<p class="here">${esc(T.SLOTS[k].n)}, ${esc(spotLabel(k, i).toLowerCase())}${n > 1 ? ` (${i + 1} of ${n})` : ''}.</p>`; }
   h += '</div></div>';
   /* on the door: its colour and its place first, the full meaning below */
+  const im = d && d.pic ? T.IMGS[id] : null;
   if (placed) {
     const n = st[k].length, own = tintAt(k, i) || '';
     if (!shows(k)) h += `<p class="warn">${esc(warnFor(k))}</p>`;
-    h += `<fieldset class="tints" data-sk="1"><legend>Its colour: <span class="tname">${esc(own ? tintName(own) : st.symTint ? 'Auto, like every symbol (' + tintName(st.symTint) + ')' : 'Auto, from the palette')}</span></legend>${tintRow(own, T.tintHex(st.symTint || '') || '')}</fieldset>` +
-      '<div class="row shacts">' +
-      (n > 1 ? `<button type="button" class="btn sm" data-sact="all">Use this colour for all ${n} here</button>` : '') +
+    if (!im || im.shape !== 'plain') h += `<fieldset class="tints" data-sk="1"><legend>${im ? 'Colour of its frame' : 'Its colour'}: <span class="tname">${esc(own ? tintName(own) : st.symTint ? 'Auto, like every symbol (' + tintName(st.symTint) + ')' : 'Auto, from the palette')}</span></legend>${tintRow(own, T.tintHex(st.symTint || '') || '')}</fieldset>`;
+    h += '<div class="row shacts">' +
+      (n > 1 && !(im && im.shape === 'plain') ? `<button type="button" class="btn sm" data-sact="all">Use this colour for all ${n} here</button>` : '') +
       `<button type="button" class="btn sm" data-sact="up"${canUp(k, i) ? '' : ' disabled'}>Move earlier</button>` +
       `<button type="button" class="btn sm" data-sact="down"${canDown(k, i) ? '' : ' disabled'}>Move later</button>` +
-      '<button type="button" class="btn sm" data-sact="rm">Take it off the door</button></div><h3 class="shh">What it means</h3>';
+      '<button type="button" class="btn sm" data-sact="rm">Take it off the door</button></div>' + `<h3 class="shh">${im ? 'Name it and say what it means' : 'What it means'}</h3>`;
   } else {
     const on = st[k].includes(id), full = st[k].length >= MAX;
     h += `<div class="row shacts"><button type="button" class="btn main" data-sact="toggle"${!on && full ? ' disabled' : ''}>${on ? 'Take it off ' : 'Add it to '}${esc(T.SLOTS[k].n.replace(/^[A-Z]/, c => c.toLowerCase()))}</button></div>` +
       (!on && full ? `<p class="note">${esc(T.SLOTS[k].n)} holds seven already.</p>` : '');
   }
-  if (d) {
+  if (im) {
+    h += `<label class="fld"><span>Its name</span><input type="text" class="tin" data-pf="name" maxlength="40" value="${esc(im.name)}"></label>` +
+      `<label class="fld"><span>What it means to you</span><textarea class="tin" data-pf="note" rows="4" maxlength="800" placeholder="Write what this picture means to you. It shows when you hold it, and in the reading.">${esc(im.note || '')}</textarea></label>` +
+      `<fieldset class="seg"><legend>Its shape</legend><div class="row"><button type="button" data-pshape="circle" aria-pressed="${im.shape !== 'plain'}">Round medallion</button><button type="button" data-pshape="plain" aria-pressed="${im.shape === 'plain'}">As it is</button></div></fieldset>` +
+      `<p class="note">As it is suits a cut-out with a see-through background. Pictures stay in this app on this device: uninstalling it deletes them.</p>` +
+      `<div class="row shacts"><button type="button" class="btn sm" data-sact="del">${shArmed ? 'Tap again to delete it everywhere' : 'Delete this picture'}</button></div>`;
+  } else if (d) {
     h += `<p>${esc(symLong(id))}</p>`;
     if (d.img) h += `<p><b>On the card:</b> ${esc(d.img)}</p><p><b>Upright:</b> ${esc(d.up)}. <b>Reversed:</b> ${esc(d.rev)}.</p>`;
     if (d.card && T.SYM[d.card]) { const c = T.SYM[d.card]; h += `<p><b>In the tarot:</b> ${esc(c.n)}${c.num != null ? ' (' + T.ROMAN[c.num] + ')' : ''}, ${esc(c.kw)}.</p>`; }
     if (d.ask) h += `<p class="ask"><b>To ask yourself:</b> ${esc(d.ask)}</p>`;
   } else h += `<p>${esc(T.NOTES.pillars[st.pillarStyle])}</p>`;
-  if (d && d.my) h += `<div class="row shacts"><button type="button" class="btn sm" data-sact="edit">Edit the drawing</button><button type="button" class="btn sm" data-sact="del">${shArmed ? 'Tap again to delete it everywhere' : 'Delete this symbol'}</button></div>`;
+  if (d && d.my && !d.pic) h += `<div class="row shacts"><button type="button" class="btn sm" data-sact="edit">Edit the drawing</button><button type="button" class="btn sm" data-sact="del">${shArmed ? 'Tap again to delete it everywhere' : 'Delete this symbol'}</button></div>`;
   $('sh-title').textContent = id === 'auto' ? autoName(k) : d.n;
+  sheet.classList.toggle('picsheet', !!im);
   $('sh-body').innerHTML = h;
 }
 $('sh-body').addEventListener('click', e => {
@@ -681,8 +748,18 @@ $('sh-body').addEventListener('click', e => {
     snap(); tintsOf(k)[i] = v; renderPlace(); draw(); renderSheet();
     return;
   }
+  const ps = e.target.closest('button[data-pshape]');
+  if (ps) {
+    const im = T.IMGS[id];
+    if (!im || im.shape === ps.dataset.pshape) return;
+    T.Images.update(id, { shape: ps.dataset.pshape });
+    pkMine = ''; renderPlace(); draw(); renderSheet();
+    if (pk.open) { buildPicker(); filterPicker(); }
+    return;
+  }
   const b = e.target.closest('button[data-sact]');
   if (!b) return;
+  const pic = !!T.IMGS[id];
   switch (b.dataset.sact) {
     case 'all': { const v = tintAt(k, i); snap(); st.tints[k] = st[k].map(() => v); toast(v ? `All ${st[k].length} are ${tintName(v).toLowerCase()} now` : `All ${st[k].length} follow the palette now`); break; }
     case 'up': snap(); mvSym(k, i, i - 1); sh.i = i - 1; break;
@@ -694,18 +771,32 @@ $('sh-body').addEventListener('click', e => {
       if (!shArmed) { shArmed = true; renderSheet(); return; }
       snap();
       T.SLOT_KEYS.forEach(p => { for (let j = st[p].length - 1; j >= 0; j--) if (st[p][j] === id) rmSym(p, j); });
-      T.removeSymbol(id);
+      if (pic) {
+        if (st.beyondImg === id) { st.beyondImg = null; if (st.beyond === 'image') st.beyond = 'stars'; }
+        if (st.skyImg === id) st.skyImg = null;
+        T.Images.remove(id);
+      } else T.removeSymbol(id);
       pkMine = '';
       closeSheet();
       if (pk.open) { buildPicker(); filterPicker(); }
-      renderPlace(); draw();
-      toast('Deleted the symbol');
+      syncUI(); draw();
+      toast(pic ? 'Deleted the picture' : 'Deleted the symbol');
       return;
     default: return;
   }
   renderPlace(); draw(); renderSheet();
 });
+let pfT = 0;
 $('sh-body').addEventListener('input', e => {
+  const pf = e.target.dataset && e.target.dataset.pf;
+  if (pf && sh && T.IMGS[sh.id]) {
+    const id = sh.id, im = T.IMGS[id];
+    im[pf] = e.target.value;
+    if (pf === 'name') $('sh-title').textContent = im.name || 'My picture';
+    clearTimeout(pfT);
+    pfT = setTimeout(() => { T.Images.update(id, { name: im.name, note: im.note }); pkMine = ''; renderPlace(); }, 350);
+    return;
+  }
   if (e.target.type !== 'color' || !sh) return;
   if (!rangeArmed) { snap(); rangeArmed = true; }
   shPicking = true;
@@ -1069,7 +1160,7 @@ async function deliver(blob, name, mime, share) {
 async function svgOf(state, opt = {}) {
   await T.Fonts.ensure(T.textNeeds(state).load);
   const b = T.textNeeds(state).browser;
-  return T.render(state, Object.assign({}, opt, b.length ? { fontCSS: T.Fonts.css(b) } : {}));
+  return T.render(state, Object.assign({ embed: true }, opt, b.length ? { fontCSS: T.Fonts.css(b) } : {}));
 }
 async function rasterize(state, scale, opt = {}) {
   const [w, h] = T.size(state), W = Math.round(w * scale), H = Math.round(h * scale);
@@ -1338,6 +1429,36 @@ textUI.addEventListener('change', async e => {
   } catch (err) { toast(err && err.message ? err.message : 'That font could not be added.'); }
 });
 
+/* ---------- pictures of your own ---------- */
+let upTarget = null;
+function uploadFor(target) {
+  upTarget = target;
+  const inp = $('imgfile');
+  inp.value = '';
+  inp.click();
+}
+$('imgfile').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0], tg = upTarget;
+  upTarget = null;
+  if (!file || !tg) return;
+  toast('Adding your picture\u2026');
+  let im;
+  try { im = await T.Images.add(file); } catch (err) { toast(err.message || 'That picture could not be added.'); return; }
+  pkMine = '';
+  const P = T.PALETTES.find(p => p.id === st.palette), lineArt = st.art || (P && P.art);
+  let msg = im.temp ? 'Added for now, but this browser cannot keep pictures: it will be gone when you close it.' : '';
+  snap();
+  if (tg.kind === 'beyond') { st.beyondImg = im.id; st.beyond = 'image'; msg = msg || 'Your picture is beyond the door now'; }
+  else if (tg.kind === 'sky') { st.skyImg = im.id; msg = msg || (lineArt ? 'Added. Line art leaves the sky picture out: turn line art off to see it.' : 'Your picture is in the sky now'); }
+  else if (st[tg.k].length < MAX) { addSym(tg.k, im.id); msg = msg || `Added ${im.name} to ${T.SLOTS[tg.k].n.replace(/^[A-Z]/, c => c.toLowerCase())}`; }
+  else msg = msg || `Kept under My pictures. ${T.SLOTS[tg.k].n} is full, so it was not added there.`;
+  if (pk.open) { buildPicker(); filterPicker(); }
+  syncUI(); draw();
+  /* from the place card, open it straight away to name it */
+  if (tg.kind === 'place' && st[tg.k][st[tg.k].length - 1] === im.id) openSheet({ k: tg.k, i: st[tg.k].length - 1, from: 'list' });
+  toast(msg);
+});
+
 /* ---------- toast ---------- */
 let tt = 0;
 function toast(msg) {
@@ -1367,5 +1488,6 @@ function start(data) {
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ st, tab: activeTab }));
-if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+const whenPics = fn => d => Promise.race([T.Images.ready, new Promise(r => setTimeout(r, 4000))]).then(() => fn(d));
+if (hot && hot.ready) hot.ready(whenPics(start)); else whenPics(start)((hot && hot.data) || {});
 }
