@@ -366,13 +366,15 @@ static void sneak_draw(void) {
 // Fly the saucer, tractor-beam cows, dodge the farmer's tomatoes.
 #define NCOW 4
 #define NTOM 4
-static int ab_x, ab_vx, ab_beam, ab_stun, ab_hp, ab_got, ab_need, ab_fx, ab_ft, ab_hitflash;
+static int ab_x, ab_vx, ab_beam, ab_stun, ab_inv, ab_hp, ab_got, ab_need, ab_fx, ab_ft, ab_hitflash;
 static int cw_x[NCOW], cw_y[NCOW], cw_vx[NCOW], cw_vy[NCOW], cw_st[NCOW], cw_t[NCOW];
 static int tm_x[NTOM], tm_y[NTOM], tm_vx[NTOM], tm_vy[NTOM], tm_on[NTOM];
 static int ab_time;
 #define AB_UFO_Y 40
 #define AB_GROUND 128
 #define AB_TIME (60 * 45)
+#define AB_GRAV 3     // tomatoes are lobbed slowly and keep going up past the saucer if they miss
+#define AB_WARN 24    // the farmer winds up (arm raised, "!") this many steps before a throw
 
 static void ab_spawn(int i) {
     int left = rnd(2);
@@ -385,10 +387,10 @@ static void ab_spawn(int i) {
 }
 
 static void abduct_init(void) {
-    static const u8 NEED[3] = {6, 8, 10};
-    ab_x = FX(120); ab_vx = 0; ab_beam = 0; ab_stun = 0; ab_hp = 3; ab_got = 0;
+    static const u8 NEED[3] = {5, 7, 9};
+    ab_x = FX(120); ab_vx = 0; ab_beam = 0; ab_stun = 0; ab_inv = 0; ab_hp = 3; ab_got = 0;
     ab_need = NEED[m_diff];
-    ab_fx = FX(40); ab_ft = 80; ab_hitflash = 0;
+    ab_fx = FX(40); ab_ft = 110; ab_hitflash = 0;
     ab_time = AB_TIME;
     for (int i = 0; i < NCOW; i++) { ab_spawn(i); cw_x[i] = FX(rrange(20, 220)); }
     for (int i = 0; i < NTOM; i++) tm_on[i] = 0;
@@ -401,11 +403,12 @@ static void abduct_update(void) {
     }
     if (--ab_time <= 0) { micro_lose(); sfx(SFX_BUZZ); return; }
     if (ab_hitflash) ab_hitflash--;
-    // saucer
+    if (ab_inv) ab_inv--;
+    // saucer: still nimble enough with the beam on to dodge while carrying a cow
     if (ab_stun) { ab_stun--; ab_beam = 0; }
     else {
         ab_beam = HELD(KEY_A) != 0;
-        int acc = ab_beam ? 30 : 60, mx = ab_beam ? 300 : 600;
+        int acc = ab_beam ? 60 : 80, mx = ab_beam ? 480 : 640;
         if (HELD(KEY_LEFT)) ab_vx -= acc;
         if (HELD(KEY_RIGHT)) ab_vx += acc;
         ab_vx = clamp(ab_vx, -mx, mx);
@@ -423,10 +426,10 @@ static void abduct_update(void) {
             if (cw_x[i] < -FX(20) || cw_x[i] > FX(260)) cw_st[i] = 0;
             if (ab_beam && iabs(cx - ux) < 14) { cw_st[i] = 2; sfx(SFX_BOING); }
         } else if (cw_st[i] == 2) {
-            if (!ab_beam || iabs(cx - ux) > 18) { cw_st[i] = 3; cw_vy[i] = 0; }
+            if (!ab_beam || iabs(cx - ux) > 24) { cw_st[i] = 3; cw_vy[i] = 0; }
             else {
-                cw_y[i] -= 200;
-                cw_x[i] += (ab_x - cw_x[i]) / 10;
+                cw_y[i] -= 280;
+                cw_x[i] += (ab_x - cw_x[i]) / 5;
                 if ((cw_y[i] >> 8) <= AB_UFO_Y + 12) { cw_st[i] = 0; ab_got++; sfx(SFX_COIN); }
             }
         } else if (cw_st[i] == 3) {
@@ -438,32 +441,40 @@ static void abduct_update(void) {
     if (ab_got >= ab_need) { micro_win(); sfx(SFX_DING); return; }
     // farmer
     int fx = ab_fx >> 8;
-    ab_fx += (fx < ux ? 1 : -1) * (90 + m_diff * 40);
-    if (--ab_ft <= 0) {
-        static const u8 RATE[3] = {80, 62, 46};
+    if (iabs(fx - ux) > 2) ab_fx += (fx < ux ? 1 : -1) * (60 + m_diff * 30);
+    // one tomato in the air at a time, two on level 3
+    int flying = 0;
+    for (int i = 0; i < NTOM; i++) flying += tm_on[i];
+    if (ab_ft > 0) ab_ft--;
+    if (ab_ft == 0 && flying < 1 + (m_diff == 2)) {
+        static const u8 RATE[3] = {100, 90, 78}, FLIGHT[3] = {52, 48, 42};
         ab_ft = RATE[m_diff] + rnd(30);
         for (int i = 0; i < NTOM; i++) if (!tm_on[i]) {
+            // lob it at where the saucer is now, arriving FLIGHT steps later: keep moving and it misses
+            int t = FLIGHT[m_diff], aim = ab_x;
             tm_on[i] = 1; tm_x[i] = ab_fx; tm_y[i] = FX(AB_GROUND - 20);
-            tm_vy[i] = -(700 + m_diff * 60);
-            tm_vx[i] = (ab_x - ab_fx) / 40;
+            tm_vy[i] = -((FX(AB_GROUND - 20 - AB_UFO_Y) + AB_GRAV * t * (t + 1) / 2) / t);
+            tm_vx[i] = (aim - ab_fx) / t;
             sfx(SFX_SHOOT);
             break;
         }
     }
     for (int i = 0; i < NTOM; i++) if (tm_on[i]) {
-        tm_vy[i] += 8;
+        tm_vy[i] += AB_GRAV;
         tm_x[i] += tm_vx[i];
         tm_y[i] += tm_vy[i];
         int tx = tm_x[i] >> 8, ty = tm_y[i] >> 8;
-        if (!ab_stun && iabs(tx - ux) < 24 && iabs(ty - AB_UFO_Y) < 10) {
+        // only on the way up (a miss sails on past), and never twice in quick succession
+        if (!ab_stun && !ab_inv && tm_vy[i] < 0 && iabs(tx - ux) < 20 && iabs(ty - AB_UFO_Y) < 7) {
             tm_on[i] = 0;
-            ab_stun = 50;
-            ab_hitflash = 50;
+            ab_stun = 36;
+            ab_inv = 100;
+            ab_hitflash = 36;
             ab_hp--;
             sfx(SFX_SPLAT);
             if (ab_hp <= 0) { micro_lose(); sfx(SFX_BOOM); }
         }
-        if (ty > 170 || ty < -20) tm_on[i] = 0;
+        if (ty > 170 || ty < -6 || tx < -16 || tx > 256) tm_on[i] = 0;   // gone off the screen
     }
 }
 
@@ -514,8 +525,12 @@ static void abduct_draw(void) {
     googly(fx + 3, fy - 27, 3, (ux - fx) > 0 ? 150 : -150, -150);
     thick_line(fx - 6, fy - 32, fx - 1, fy - 30, 2, C_BLACK);
     thick_line(fx + 6, fy - 32, fx + 1, fy - 30, 2, C_BLACK);
-    int arm = ab_ft < 12 ? -20 : 0;
-    thick_line(fx + 8, fy - 14, fx + 16, fy - 22 + arm, 3, C_SKIN);
+    int winding = ab_ft > 0 && ab_ft < AB_WARN;
+    thick_line(fx + 8, fy - 14, fx + 16, fy - 22 + (winding ? -20 : 0), 3, C_SKIN);
+    if (winding) {
+        blob(fx + 17, fy - 46, 5, 5, C_RED);
+        if ((m_t >> 2) & 1) text_o(fx - 3, fy - 62, "!", C_YELLOW, C_BLACK, 2);
+    }
     // tomatoes
     for (int i = 0; i < NTOM; i++) if (tm_on[i]) {
         blob(tm_x[i] >> 8, tm_y[i] >> 8, 5, 5, C_RED);
@@ -523,13 +538,15 @@ static void abduct_draw(void) {
     }
     // saucer
     int uy = AB_UFO_Y + (isin(m_t * 6) >> 7) + (ab_stun ? (isin(m_t * 40) >> 7) : 0);
-    blob(ux, uy - 8, 14, 12, C_SKY);
-    blob(ux, uy - 8, 9, 8, C_PURPLE);
-    if (ab_stun) googly(ux, uy - 10, 5, isin(m_t * 30), icos(m_t * 30));
-    else googly_w(ux, uy - 10, 5, 30);
-    blob(ux, uy, 28, 7, C_LGRAY);
-    fill_ellipse(ux, uy + 3, 22, 3, C_GRAY);
-    for (int i = 0; i < 5; i++) fill_circle(ux - 20 + i * 10, uy + 1, 2, C_RB0 + ((i + (m_t >> 3)) & 7));
+    if (!(ab_inv && !ab_stun && ((m_t >> 2) & 1))) {   // blinks while safe after a hit
+        blob(ux, uy - 8, 14, 12, C_SKY);
+        blob(ux, uy - 8, 9, 8, C_PURPLE);
+        if (ab_stun) googly(ux, uy - 10, 5, isin(m_t * 30), icos(m_t * 30));
+        else googly_w(ux, uy - 10, 5, 30);
+        blob(ux, uy, 28, 7, C_LGRAY);
+        fill_ellipse(ux, uy + 3, 22, 3, C_GRAY);
+        for (int i = 0; i < 5; i++) fill_circle(ux - 20 + i * 10, uy + 1, 2, C_RB0 + ((i + (m_t >> 3)) & 7));
+    }
     if (ab_hitflash) splat(ux + 8, uy - 4, 6, C_RED, 7);
     // HUD
     char b[16], n[8];

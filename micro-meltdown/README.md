@@ -121,6 +121,10 @@ make web        # -> web/game.js for web/index.html (needs clang and Node.js)
   saves screenshots, measures audio, and peeks memory, which is how every game was checked
   for winnability and frame cost. Set `HARNESS_WAV=out.raw` to also record the sound
   (16-bit mono, 32768 Hz).
+- **Boss balance**: [`tools/boss_sim/`](tools/boss_sim) builds the game natively around
+  bots that play the Cow-Napper and Granny Derby bosses thousands of times
+  (`tools/boss_sim/run.sh abduct 20`, `tools/boss_sim/run.sh race 6 15`) and reports the
+  win rate at each level for a given reaction time or tapping speed.
 
 ```
 src/main.c        title, TV-channel menu, story/meltdown/practice runner, overlays, saving

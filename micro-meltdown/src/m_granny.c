@@ -398,7 +398,7 @@ static void race_init(void) {
 
 static void race_update(void) {
     if (rc_fin) { rc_fin++; rc_pv = rc_pv * 15 / 16; rc_px += rc_pv; rc_gx += 300; return; }
-    static const u16 GS[3] = {500, 560, 620};
+    static const u16 GS[3] = {430, 480, 540};   // Granny: beatable at about 5, 6 and 7 taps a second
     int gsp = GS[m_diff] + (isin(m_t * 2) * 60 >> 8);
     rc_gx += gsp;
     if (rc_fall) {
@@ -406,10 +406,10 @@ static void race_update(void) {
         rc_pv = 0;
     } else {
         int k = HIT(KEY_LEFT) ? 1 : HIT(KEY_RIGHT) ? 2 : 0;
-        if (k && k != rc_last) { rc_pv += 140; rc_last = k; }
+        if (k && k != rc_last) { rc_pv += 150; rc_last = k; }
         else if (k) rc_pv += 30;
         if (rc_pv > 1100) rc_pv = 1100;
-        rc_pv -= rc_pv / 40 + 2;
+        rc_pv -= rc_pv / 48 + 2;
         if (rc_pv < 0) rc_pv = 0;
         if (rc_py == 0 && HIT(KEY_A)) { rc_vy = -1100; sfx(SFX_JUMP); }
     }
@@ -422,7 +422,7 @@ static void race_update(void) {
     int px = rc_px >> 8;
     for (int i = 0; i < NOBS; i++) {
         if (rc_obs[i] > 0 && iabs(rc_obs[i] - px) < 8 && (rc_py >> 8) > -12 && !rc_fall) {
-            rc_fall = 60;
+            rc_fall = 40;
             rc_obs[i] = -rc_obs[i];
             sfx(SFX_HURT);
         }
