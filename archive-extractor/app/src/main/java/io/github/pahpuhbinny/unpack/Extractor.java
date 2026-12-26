@@ -45,6 +45,7 @@ final class Extractor {
     static Result run(ArchiveReader reader, Set<Integer> wanted, Sink sink, Progress progress) {
         Result result = new Result();
         ByteBuffer buffer = ByteBuffer.allocateDirect(256 * 1024);
+        List<List<String>> folders = new ArrayList<>();
         int remaining = wanted == null ? -1 : wanted.size();
         try {
             for (int index = 0; remaining != 0 && reader.next(); index++) {
@@ -59,7 +60,7 @@ final class Extractor {
                 List<String> path = SafePath.split(reader.path);
                 if (path.isEmpty()) continue;
                 if (reader.directory) {
-                    sink.folder(path);
+                    folders.add(path);
                 } else if (!reader.regular) {
                     result.links++;
                 } else if (!copy(reader, path, sink, buffer, progress, result)) {
@@ -68,6 +69,15 @@ final class Extractor {
             }
         } catch (IOException e) {
             fail(result, null, e);
+        }
+        // Files bring their own folders, so this only adds the empty ones. It waits until
+        // now so that a wrong password or a cancel doesn't leave bare folders behind.
+        if (!result.passwordNeeded && !result.cancelled) {
+            try {
+                for (List<String> path : folders) sink.folder(path);
+            } catch (IOException e) {
+                fail(result, null, e);
+            }
         }
         return result;
     }

@@ -150,6 +150,9 @@ public class ExtractTest {
                 assertTrue(asset + password + r.problems, r.passwordNeeded);
                 assertEquals("{}", files().toString());
             }
+            // The archive lists its folders first; none of them should be left behind.
+            assertTrue(extract(asset, "wrong", null, false).passwordNeeded);
+            assertEquals(asset, 0, out.toFile().list().length);
         }
     }
 
