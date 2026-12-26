@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Unpack</string>
+    <string name="intro">Open ZIP, 7z, RAR and TAR files, look inside, and extract to your phone or SD card.</string>
+    <string name="open_archive">Open an archive</string>
+    <string name="open_hint">Pick several at once to extract them all in one go.</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
+    <string name="extract_all">Extract all</string>
+    <string name="extract_selected">Extract %1$d selected</string>
+    <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
+    <string name="reading">Reading %1$s</string>
+    <string name="extracting">Extracting %1$s</string>
+    <string name="password_title">Password needed</string>
+    <string name="password_wrong">That password didn’t work. Try again.</string>
+    <string name="password_hint">Archive password</string>
+    <string name="ok">OK</string>
+    <string name="batch_message">Extract %1$d archives? Each one gets its own folder in the place you pick next.</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="busy">Wait for the current extraction to finish, or cancel it.</string>
+    <string name="no_picker">This device has no file picker.</string>
+    <string name="cannot_open">Can’t open this file</string>
+    <string name="empty">This archive is empty.</string>
+</resources>

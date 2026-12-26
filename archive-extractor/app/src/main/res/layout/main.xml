@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/background">
+
+    <LinearLayout android:id="@+id/home" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical" android:padding="28dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/app_name" android:textSize="36sp" android:textStyle="bold" android:textColor="@color/text" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/intro" android:textSize="17sp" android:textColor="@color/muted" />
+        <Button android:id="@+id/open" style="@android:style/Widget.Material.Button.Colored"
+            android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="28dp"
+            android:textAllCaps="false" android:textSize="17sp" android:text="@string/open_archive" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/open_hint" android:textSize="14sp" android:textColor="@color/muted" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/browse" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:visibility="gone">
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="16dp"
+            android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text"
+            android:maxLines="2" android:ellipsize="middle" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical"
+            android:paddingStart="20dp" android:paddingEnd="8dp">
+            <TextView android:id="@+id/path" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="14sp" android:textColor="@color/muted" android:maxLines="2" android:ellipsize="start" />
+            <Button android:id="@+id/toggle" style="@android:style/Widget.Material.Button.Borderless.Colored"
+                android:layout_width="wrap_content" android:layout_height="48dp" android:textAllCaps="false" android:text="@string/select_all" />
+        </LinearLayout>
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/line" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:divider="@null" />
+            <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="center" android:text="@string/empty" android:textColor="@color/muted" android:visibility="gone" />
+        </FrameLayout>
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/line" />
+        <Button android:id="@+id/extract" style="@android:style/Widget.Material.Button.Colored"
+            android:layout_width="match_parent" android:layout_height="56dp" android:layout_margin="12dp"
+            android:textAllCaps="false" android:textSize="17sp" android:text="@string/extract_all" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical" android:padding="28dp" android:visibility="gone">
+        <TextView android:id="@+id/progress_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text" android:maxLines="3" android:ellipsize="middle" />
+        <ProgressBar android:id="@+id/bar" style="@android:style/Widget.Material.ProgressBar.Horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:max="1000" />
+        <TextView android:id="@+id/progress_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:lines="2" android:ellipsize="middle" android:textSize="14sp" android:textColor="@color/muted" />
+        <Button android:id="@+id/cancel" style="@android:style/Widget.Material.Button.Borderless.Colored"
+            android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginTop="16dp"
+            android:textAllCaps="false" android:text="@string/cancel" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/result" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="28dp" android:visibility="gone">
+        <TextView android:id="@+id/result_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="24sp" android:textStyle="bold" android:textColor="@color/text" />
+        <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="12dp">
+            <TextView android:id="@+id/result_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="15sp" android:lineSpacingMultiplier="1.2" android:textColor="@color/text" android:textIsSelectable="true" />
+        </ScrollView>
+        <Button android:id="@+id/done" style="@android:style/Widget.Material.Button.Colored"
+            android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="12dp"
+            android:textAllCaps="false" android:textSize="17sp" android:text="@string/done" />
+    </LinearLayout>
+</FrameLayout>

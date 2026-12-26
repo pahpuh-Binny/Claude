@@ -1,0 +1,32 @@
+name: Unpack APK
+
+on:
+  push:
+    paths:
+      - "archive-extractor/**"
+      - ".github/workflows/archive-extractor.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: archive-extractor
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Test and build signed APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unpack-apk
+          path: archive-extractor/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
