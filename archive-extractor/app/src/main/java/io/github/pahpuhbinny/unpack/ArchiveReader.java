@@ -31,7 +31,6 @@ final class ArchiveReader implements Closeable {
     private long archive;
     private long entry;
     private String singleFileName;
-    private boolean started;
     private ArchiveException headerError;
 
     String path;
@@ -49,7 +48,11 @@ final class ArchiveReader implements Closeable {
                 ? null : password.getBytes(StandardCharsets.UTF_8);
         this.length = seek(0, OsConstants.SEEK_END);
         try {
-            open(false);
+            try {
+                open(false);
+            } catch (ArchiveError e) {
+                if (!retryAsSingleFile()) throw e;
+            }
             entry = ArchiveEntry.new1();
         } catch (IOException e) {
             close();
@@ -89,14 +92,12 @@ final class ArchiveReader implements Closeable {
             try {
                 if (Archive.readNextHeader2(archive, entry) == 0) return false;
             } catch (ArchiveException e) {
-                if (!started && singleFileName == null && retryAsSingleFile()) continue;
                 if (isDead(e) || bad >= MAX_BAD_HEADERS) throw explain(e);
                 headerError = e;
                 // Warnings (an odd timestamp, say) still leave a usable entry. After
                 // anything worse there is none, and the next call reports a dead archive.
                 if (ArchiveEntry.pathnameUtf8(entry) == null && ArchiveEntry.pathname(entry) == null) continue;
             }
-            started = true;
             readEntry();
             return true;
         }
@@ -109,12 +110,12 @@ final class ArchiveReader implements Closeable {
         free();
         singleFileName = name;
         open(true);
-        // Without a compression filter this is just an unknown file with a .gz name.
         return true;
     }
 
     private void readEntry() throws IOException {
         if (singleFileName != null) {
+            // Without a compression filter this is just an unknown file with a .gz name.
             if (Archive.filterCount(archive) < 2) {
                 throw new ArchiveError(ArchiveError.Kind.OTHER, NOT_AN_ARCHIVE, null);
             }
@@ -139,6 +140,11 @@ final class ArchiveReader implements Closeable {
     /** Fills the (direct) buffer from the current entry. False once the entry is finished. */
     boolean read(ByteBuffer buffer) throws IOException {
         buffer.clear();
+        // libarchive's RAR5 reader runs into the next entry if asked for an empty file's data.
+        if (size == 0) {
+            buffer.flip();
+            return false;
+        }
         try {
             Archive.readData(archive, buffer);
         } catch (ArchiveException e) {

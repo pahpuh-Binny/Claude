@@ -162,9 +162,15 @@ public class ExtractTest {
     }
 
     private void assertProblem(String asset, String expected) throws IOException {
-        Extractor.Result r = extract(asset, null, null, false);
-        assertEquals(asset + r.problems, 1, r.problems.size());
-        assertTrue(asset + r.problems, r.problems.get(0).contains(expected));
+        String problem;
+        try {
+            Extractor.Result r = extract(asset, null, null, false);
+            assertEquals(asset + r.problems, 1, r.problems.size());
+            problem = r.problems.get(0);
+        } catch (ArchiveError e) {
+            problem = e.getMessage();
+        }
+        assertTrue(asset + ": " + problem, problem.contains(expected));
         assertEquals("{}", files().toString());
     }
 
