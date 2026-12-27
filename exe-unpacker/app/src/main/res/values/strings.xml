@@ -6,6 +6,7 @@
     <string name="nested">Unpack inner installers too</string>
     <string name="nested_detail">Also opens setup files found inside the installer.</string>
     <string name="cancel">Cancel</string>
+    <string name="cancelling">Cancelling and cleaning up…</string>
     <string name="copying">Reading %s…</string>
     <string name="unpacking">Unpacking %s…</string>
     <string name="keep_open">Keep the app open until this finishes.</string>

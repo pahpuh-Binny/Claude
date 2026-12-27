@@ -43,7 +43,7 @@ final class Job implements Unpacker.Listener {
 
     private final Context app;
     private final Engine engine;
-    private volatile boolean cancelled;
+    volatile boolean cancelled;
     private int lastPercent = -1; // worker thread only
 
     private Job(Context context, List<Source> sources, File local, boolean nested) {
@@ -74,6 +74,7 @@ final class Job implements Unpacker.Listener {
     void cancel() {
         cancelled = true;
         engine.cancel();
+        changed();
     }
 
     void retry(String password) { start(app, sources, local, nested, password); }

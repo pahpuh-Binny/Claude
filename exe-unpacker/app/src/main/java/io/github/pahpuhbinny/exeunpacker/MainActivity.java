@@ -168,6 +168,12 @@ public class MainActivity extends Activity {
         if (job == null) return;
         if (busy) {
             if (progressText == null) show();
+            if (job.cancelled) {
+                // Removing a large unfinished folder can take a moment.
+                progressText.setText(R.string.cancelling);
+                progressBar.setIndeterminate(true);
+                return;
+            }
             progressText.setText(getString(job.state == Job.State.COPYING ? R.string.copying : R.string.unpacking, job.step));
             progressBar.setIndeterminate(job.percent < 0);
             if (job.percent >= 0) progressBar.setProgress(job.percent);
