@@ -3,13 +3,14 @@
 Save a DS game on one device, pick it up on another. Saves travel through a
 folder called **NDS Saves** in your own Google Drive.
 
-It is one Python file, `nds_sync.py`, with nothing else to install.
+On Android it's an app (APK). Everywhere else it's one Python file, `nds_sync.py`, with
+nothing else to install.
 
 | Device | How it takes part |
 |---|---|
 | Home PC | Runs the program |
-| Android phone | Runs the program in Termux |
-| Anbernic RG DS (Android), or a Linux-based RG handheld | Runs the program |
+| Android phone, Anbernic RG DS (Android) | Runs the app |
+| Linux-based RG handhelds | Runs the program |
 | Wii U (DS Virtual Console, Aroma) | The PC or phone reaches it over Wi-Fi by FTP |
 | Xbox One X in Dev Mode (RetroArch) | The PC or phone reaches it over Wi-Fi through Device Portal |
 
@@ -49,19 +50,21 @@ key and shows a code to type at google.com/device. Then choose **Add a save loca
 **Windows PC.** Install Python from python.org, then double-click `nds_sync.py`.
 The commands below are typed as `py nds_sync.py ...`.
 
-**Android phone and RG DS.** Install [Termux](https://f-droid.org/packages/com.termux/)
-from F-Droid, copy `nds_sync.py` to Downloads, then type in Termux:
+**Android phone and RG DS.** Install the APK (Android asks you to allow installs from
+wherever you opened it; needs a 64-bit device with Android 8 or later). The big button
+walks you through the setup:
 
-```
-pkg install python
-termux-setup-storage
-cp ~/storage/downloads/nds_sync.py ~
-python nds_sync.py
-```
+1. Allow access to your save files.
+2. Sign in to Google. Copy the JSON file from step 1 onto the device and open it, or type
+   the ID and secret.
+3. Add a save location. DraStic's saves are usually in `DraStic/backup`.
 
-Shared storage is `/sdcard`, so DraStic's saves are usually in `/sdcard/DraStic/backup`.
-In melonDS or RetroArch, set the save folder to one under `/sdcard`: Termux can't open
-`/sdcard/Android/data`.
+After that the same button is **Sync now**. In melonDS or RetroArch, set the save folder to
+one in ordinary storage: Android lets no app into another's `Android/data` folder.
+The app syncs when you tap the button; it doesn't run in the background.
+
+The APK is built by the **NDS Save Sync APK** workflow on GitHub (Actions tab), or with
+`./gradlew assembleRelease` in `android/`, which needs Python 3.13.
 
 **Linux RG handhelds** (muOS, Knulli, ROCKNIX and so on). Copy the file over and run
 `python3 nds_sync.py` through SSH. This needs firmware that includes Python 3.8 or later.
@@ -117,11 +120,11 @@ Never link different regions or versions of a game.
 | `resolve "Game" --keep drive --target pc` | Settle a conflict (`drive` or `device`) |
 
 - `run` is the easiest choice on a PC: use it as your game shortcut.
-- On Android, the Termux:Widget app gives you a home-screen button. Put this in
-  `~/.shortcuts/sync-saves`: `python ~/nds_sync.py sync`
+- In the Android app, **Sync now** asks you directly when there's a conflict, and
+  **More** has earlier saves, name matching and removing a location.
 - `watch` always uploads. It only downloads where it can tell that no emulator is
-  open: the PC, Linux handhelds and the Xbox. For the Wii U and Android it tells you a
-  newer save is waiting, and you run `sync`.
+  open: the PC, Linux handhelds and the Xbox. For the Wii U it tells you a newer save is
+  waiting, and you run `sync`.
 
 ## How your saves are protected
 

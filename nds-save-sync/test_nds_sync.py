@@ -424,6 +424,15 @@ class WiiUTest(Base):
         self.device("hub", {"wiiu": {"type": "wiiu", "host": "127.0.0.1", "port": self.port,
                                      "games": {"Mario": self.PATH}}})
 
+    def test_add_wizard(self):
+        self.file.write_bytes(save("w", 8 * KB))
+        self.device("hub", {})
+        answers = iter(["2", "wiiu", "127.0.0.1", str(self.port), "1", "Mario"])
+        with mock.patch("builtins.input", lambda _: next(answers)):
+            code, out = self.cli("add")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(n.load_config()["targets"]["wiiu"]["games"], {"Mario": self.PATH})
+
     def test_find(self):
         self.file.write_bytes(save("w", 8 * KB))
         self.wiiu()

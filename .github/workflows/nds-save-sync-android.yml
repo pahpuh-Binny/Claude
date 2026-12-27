@@ -1,0 +1,46 @@
+name: NDS Save Sync APK
+
+on:
+  push:
+    paths:
+      - "nds-save-sync/**"
+      - ".github/workflows/nds-save-sync-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nds-save-sync
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Python version must match the one in android/app/build.gradle.kts.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Test
+        run: |
+          pip install pyftpdlib
+          python -m unittest
+
+      - name: Build signed APK
+        working-directory: nds-save-sync/android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NdsSaveSync-apk
+          path: nds-save-sync/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

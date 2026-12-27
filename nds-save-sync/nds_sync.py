@@ -223,17 +223,19 @@ class Drive:
             raise SyncError("Google refused the client ID (%s). It must be of type "
                             "'TVs and Limited Input devices'."
                             % r.get("error_description", r.get("error")))
-        print("\nOn any phone or computer open  %s\nand enter the code  %s\n"
-              % (r.get("verification_url") or r.get("verification_uri"), r["user_code"]))
+        show_code(r.get("verification_url") or r.get("verification_uri"), r["user_code"])
         print("Waiting for you to approve...", flush=True)
         wait = int(r.get("interval", 5))
         end = time.monotonic() + int(r.get("expires_in", 1800))
         while time.monotonic() < end:
             time.sleep(wait)
-            t = self._form("/token", client_id=self.client["id"],
-                           client_secret=self.client["secret"],
-                           device_code=r["device_code"],
-                           grant_type="urn:ietf:params:oauth:grant-type:device_code")
+            try:
+                t = self._form("/token", client_id=self.client["id"],
+                               client_secret=self.client["secret"],
+                               device_code=r["device_code"],
+                               grant_type="urn:ietf:params:oauth:grant-type:device_code")
+            except Offline:  # a phone may cut us off while its browser is in front
+                continue
             if t.get("refresh_token"):
                 write_json(self.token_path, {"refresh_token": t["refresh_token"]}, private=True)
                 print("Signed in.")
@@ -682,6 +684,7 @@ class Engine:
         self.state = read_json(self.state_path, {})
         self.seen = {}
         self.said = set()
+        self.conflicts = []  # (target, game) found by the last sync
 
     def target(self, name):
         cfg = self.config.get("targets", {}).get(name)
@@ -802,6 +805,7 @@ class Engine:
         if not names:
             raise SyncError("no targets yet; run: nds_sync.py add")
         problems, lines = 0, set()
+        self.conflicts = []
         remotes = self.drive.games()
         for name in names:
             t = self.target(name)
@@ -844,12 +848,10 @@ class Engine:
                                 continue
                         if action == "conflict":
                             problems += 1
-                            lines.add(self.say(
-                                t, game, "CONFLICT - played on two devices since the last "
-                                "sync. Nothing was changed. Keep one with:\n"
-                                '      nds_sync.py resolve "%s" --keep drive --target %s\n'
-                                '      nds_sync.py resolve "%s" --keep device --target %s'
-                                % (game, name, game, name), True))
+                            self.conflicts.append((name, game))
+                            lines.add(self.say(t, game, "CONFLICT - played on two devices "
+                                               "since the last sync. Nothing was changed."
+                                               + conflict_help(name, game), True))
                         elif action == "push":
                             if not dry:
                                 self.push(t, key, game, payload, remote)
@@ -930,6 +932,47 @@ def yes(text):
     return ask(text + " (y/n)", "y").lower().startswith("y")
 
 
+def ask_folder(text):
+    return ask(text)
+
+
+def choose(text, options):
+    """Let the player pick one; returns its index, or None for no choice."""
+    print(text)
+    for i, option in enumerate(options, 1):
+        print("%3d  %s" % (i, option))
+    got = ask("Number (Enter for none)")
+    return int(got) - 1 if got.isdigit() and 1 <= int(got) <= len(options) else None
+
+
+def show_code(url, code):
+    print("\nOn any phone or computer open  %s\nand enter the code  %s\n" % (url, code))
+
+
+def conflict_help(target, game):
+    return (" Keep one with:\n"
+            '      nds_sync.py resolve "%s" --keep drive --target %s\n'
+            '      nds_sync.py resolve "%s" --keep device --target %s'
+            % (game, target, game, target))
+
+
+# The Android app replaces the functions above with dialogs.
+
+EXTENSIONS = {
+    "folder": [("sav", "melonDS, or RetroArch's melonDS core"),
+               ("dsv", "DraStic, DeSmuME"), ("srm", "RetroArch's melonDS DS core")],
+    "xbox": [("srm", "melonDS DS core"), ("sav", "melonDS core"), ("dsv", "DeSmuME core")],
+}
+
+
+def ask_ext(kind):
+    exts = EXTENSIONS[kind]
+    n = choose("Which kind of save files?", ["%s  (.%s)" % (who, e) for e, who in exts])
+    if n is None:
+        raise SyncError("nothing chosen, so nothing was added")
+    return exts[n][0]
+
+
 def load_config():
     return read_json(HOME / "config.json", {})
 
@@ -954,25 +997,24 @@ def cmd_setup(config, client_file=None):
 
 
 def cmd_add(config):
-    print("What holds the saves?\n  1  a folder on this device\n"
-          "  2  a Wii U on my network\n  3  an Xbox in Dev Mode on my network")
-    kind = {"1": "folder", "2": "wiiu", "3": "xbox"}.get(ask("Choose", "1"))
-    if not kind:
-        raise SyncError("choose 1, 2 or 3")
+    n = choose("What holds the saves?", ["A folder on this device", "A Wii U on my network",
+                                         "An Xbox in Dev Mode on my network"])
+    if n is None:
+        return
+    kind = ("folder", "wiiu", "xbox")[n]
     name = ask("Short name for it", {"folder": "local"}.get(kind, kind))
     if name in config.get("targets", {}) and not yes("Replace the existing '%s'?" % name):
         return
     cfg = {"type": kind}
     if kind == "folder":
-        cfg["path"] = ask("Folder the emulator keeps its saves in")
+        cfg["path"] = ask_folder("Folder the emulator keeps its saves in")
         if not Path(cfg["path"]).expanduser().is_dir():
             raise SyncError("there is no folder %s" % cfg["path"])
-        cfg["ext"] = ask("Save extension: sav (melonDS), dsv (DraStic, DeSmuME) "
-                         "or srm (RetroArch)", "sav").lstrip(".")
+        cfg["ext"] = ask_ext(kind)
         if yes("Does that folder hold ONLY Nintendo DS saves?"):
             cfg["nds_only"] = True
         else:
-            cfg["roms"] = ask("Folder with your DS ROMs")
+            cfg["roms"] = ask_folder("Folder with your DS ROMs")
     elif kind == "wiiu":
         cfg["host"] = ask("Wii U IP address (L + D-pad Down + Minus shows it)")
         cfg["port"] = int(ask("Port", "21"))
@@ -984,26 +1026,26 @@ def cmd_add(config):
         if not found:
             raise SyncError("found no DS-sized saves. In the ftpiiu settings turn on 'Allow "
                             "access to system files', and save once inside each DS game.")
-        for i, (title, path, size) in enumerate(found, 1):
-            print("%3d  %s  (%d KB)\n     %s" % (i, title, size // KB, path))
-        print("Pick only the DS games. Name each EXACTLY like the save on your other\n"
-              "devices, without the extension, e.g. Pokemon - Platinum Version (USA)")
         while True:
-            n = ask("Number to add (Enter when done)")
-            if not n:
+            left = [f for f in found if f[1] not in cfg["games"].values()]
+            n = choose("Pick a DS game to add (only DS games)",
+                       ["%s, %d KB  [%s]" % (title, size // KB, path.split("/save/", 1)[1])
+                        for title, path, size in left]) if left else None
+            if n is None:
                 break
-            if n.isdigit() and 1 <= int(n) <= len(found):
-                game = ask("Name for %s" % found[int(n) - 1][0])
-                if game:
-                    cfg["games"][game] = found[int(n) - 1][1]
+            game = ask("Name for %s, EXACTLY like its save on your other devices without the "
+                       "extension, e.g. Pokemon - Platinum Version (USA)" % left[n][0])
+            if game:
+                cfg["games"][game] = left[n][1]
+        if not cfg["games"]:
+            raise SyncError("no games picked, so nothing was added")
     else:
         cfg["host"] = ask("Xbox IP address (shown in Dev Home)")
         cfg["port"] = int(ask("Port", "11443"))
         cfg["user"] = ask("Device Portal username")
         cfg["password"] = ask("Device Portal password")
         cfg["path"] = ask("Save folder inside RetroArch", "\\LocalState\\saves")
-        cfg["ext"] = ask("Save extension: srm (melonDS DS core), sav (melonDS core) "
-                         "or dsv (DeSmuME core)", "srm").lstrip(".")
+        cfg["ext"] = ask_ext(kind)
         if yes("Does that folder hold ONLY Nintendo DS saves?"):
             cfg["nds_only"] = True
         else:
