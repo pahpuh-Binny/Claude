@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Exe Unpacker</string>
+    <string name="intro">Choose a Windows installer (.exe or .msi). The app creates a folder with the files it would install.</string>
+    <string name="choose">Choose installer</string>
+    <string name="nested">Unpack inner installers too</string>
+    <string name="nested_detail">Also opens setup files found inside the installer.</string>
+    <string name="cancel">Cancel</string>
+    <string name="copying">Reading %s…</string>
+    <string name="unpacking">Unpacking %s…</string>
+    <string name="keep_open">Keep the app open until this finishes.</string>
+    <string name="open_folder">Open folder</string>
+    <string name="install_files">Install files</string>
+    <string name="programs">Programs</string>
+    <string name="recent">Unpacked folders</string>
+    <string name="back">Back</string>
+    <string name="summary">%1$s, %2$s\nDownload/Exe Unpacker/%3$s</string>
+    <string name="plain_program">This .exe has no installation files packed inside. It is a program, or it downloads its files when run on Windows. The folder holds a copy of it.</string>
+    <string name="no_install_files">No further install files here. Everything is already unpacked in the folder.</string>
+    <string name="failed">Could not unpack</string>
+    <string name="cancelled">Cancelled. The unfinished folder was removed.</string>
+    <string name="password_title">Password needed</string>
+    <string name="password_message">%s is protected with a password.</string>
+    <string name="unpack">Unpack</string>
+    <string name="install">Install</string>
+    <string name="open_with">Open with another app</string>
+    <string name="open_with_note">Android cannot run Windows programs itself. A Windows emulator app such as Winlator can.</string>
+    <string name="no_app">No app on this device can open that.</string>
+    <string name="need_storage">Allow storage access so the app can create folders in Download.</string>
+    <string name="no_space">Not enough free storage. This needs at least %s free.</string>
+    <string name="busy">Wait for the current installer to finish first.</string>
+    <string name="ok">OK</string>
+    <plurals name="files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+</resources>
