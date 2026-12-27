@@ -59,6 +59,27 @@ if [ ! -e "$WORK/boost-headers/.done" ]; then
     touch "$WORK/boost-headers/.done"
 fi
 
+# Newer CMake releases have no FindBoost module, and older ones search the build
+# computer. This one, found through innoextract's module path, works with both.
+cat > "$SRC/inno/cmake/FindBoost.cmake" <<'CMAKE'
+set(Boost_FOUND TRUE)
+set(Boost_VERSION_MACRO 108300)
+set(Boost_VERSION 108300)
+set(Boost_INCLUDE_DIR "${BOOST_PREFIX}/include")
+set(Boost_LIBRARY_DIRS "${BOOST_PREFIX}/lib")
+set(Boost_LIBRARIES)
+foreach(c IN LISTS Boost_FIND_COMPONENTS)
+	string(TOUPPER ${c} C)
+	set(Boost_${C}_LIBRARY "${BOOST_PREFIX}/lib/libboost_${c}.a")
+	if(EXISTS "${Boost_${C}_LIBRARY}")
+		set(Boost_${C}_FOUND TRUE)
+		list(APPEND Boost_LIBRARIES "${Boost_${C}_LIBRARY}")
+	elseif(Boost_FIND_REQUIRED)
+		message(FATAL_ERROR "Missing ${Boost_${C}_LIBRARY}")
+	endif()
+endforeach()
+CMAKE
+
 for ABI in "${ABIS[@]}"; do
     case $ABI in
         arm64-v8a)   TRIPLE=aarch64-linux-android; PRE=$TRIPLE ;;
@@ -114,10 +135,7 @@ for ABI in "${ABIS[@]}"; do
     # --- innoextract ---
     SYS="$TC/sysroot/usr"
     { cmake -S "$SRC/inno" -B "$B/inno" "${CM[@]}" -Wno-dev \
-        -DWITH_CONV=builtin -DUSE_STATIC_LIBS=ON -DBoost_NO_BOOST_CMAKE=ON \
-        -DBoost_INCLUDE_DIR="$P/include" -DBOOST_LIBRARYDIR="$P/lib" -DBoost_LIBRARY_DIR_RELEASE="$P/lib" \
-        $(for l in iostreams filesystem date_time program_options system; do
-            echo "-DBoost_${l^^}_LIBRARY_RELEASE=$P/lib/libboost_$l.a"; done) \
+        -DWITH_CONV=builtin -DUSE_STATIC_LIBS=ON -DBOOST_PREFIX="$P" \
         -DLZMA_INCLUDE_DIR="$P/include" -DLZMA_LIBRARY="$P/lib/liblzma.a" \
         -DZLIB_INCLUDE_DIR="$SYS/include" -DZLIB_LIBRARY="$SYS/lib/$TRIPLE/libz.a" \
         -DBZIP2_INCLUDE_DIR="$P/include" -DBZIP2_LIBRARIES="$P/lib/libbz2.a" -DBZIP2_LIBRARY_RELEASE="$P/lib/libbz2.a" \
