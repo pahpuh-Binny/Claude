@@ -83,7 +83,7 @@ class Advanced(private val ctx: Context) {
             }
             access.value == Access.ADB -> {
                 dump = Shell.run("dumpsys", "usb")
-                typeC = Shell.run("sh", "-c", Shell.READ_TYPEC)
+                typeC = "" // Android's app sandbox always blocks these files; only Shizuku can try.
             }
             else -> return null
         }

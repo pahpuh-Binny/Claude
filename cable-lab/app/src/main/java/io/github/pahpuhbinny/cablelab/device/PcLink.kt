@@ -12,6 +12,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.Random
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 data class PcLinkState(
     val running: Boolean = false,
@@ -29,6 +30,7 @@ class PcLink(private val page: () -> ByteArray) {
     private val sockets = mutableMapOf<InetAddress, ServerSocket>()
     private var pool = Executors.newCachedThreadPool()
     @Volatile private var on = false
+    private val turns = AtomicInteger()
 
     fun start() {
         if (on) return
@@ -93,6 +95,8 @@ class PcLink(private val page: () -> ByteArray) {
             if (h.startsWith("content-length:", true)) length = h.substringAfter(':').trim().toLongOrNull() ?: 0
         }
         val path = request.getOrElse(1) { "/" }
+        // A new request ends any download still draining, so the two can't share the cable.
+        val turn = turns.incrementAndGet()
         fun reply(type: String, body: ByteArray, code: String = "200 OK") {
             out.write("HTTP/1.1 $code\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
             out.write(body); out.flush()
@@ -104,7 +108,7 @@ class PcLink(private val page: () -> ByteArray) {
                 out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
                 val t0 = System.nanoTime(); var sent = 0L
                 // The computer closes the connection when it has measured enough.
-                while (on && System.nanoTime() - t0 < 12_000_000_000L) { out.write(block); sent += block.size }
+                while (on && turns.get() == turn && System.nanoTime() - t0 < 12_000_000_000L) { out.write(block); sent += block.size }
             }
             path.startsWith("/up") -> {
                 val buf = ByteArray(1 shl 18); var left = length.coerceAtMost(1L shl 31)

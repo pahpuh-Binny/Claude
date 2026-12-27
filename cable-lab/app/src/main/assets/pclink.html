@@ -25,6 +25,8 @@ async function down(){
     if(!t0){t0=t;continue}n+=value.length;const s=(t-t0)/1000;if(s>.3){v=n/1e6/s;$("down").textContent=fmt(v)}if(s>6)break}}
   finally{ac.abort()}return v}
 async function up(){
+  // Unmeasured: ends the download on the phone and lets the link go quiet.
+  await fetch("/up",{method:"POST",body:new Blob([new Uint8Array(1e5)])});await new Promise(r=>setTimeout(r,500));
   let size=2e6,n=0,s=0;const t0=performance.now();
   while(performance.now()-t0<6000){const b=new Blob([new Uint8Array(size)]),t=performance.now();
     await fetch("/up",{method:"POST",body:b});const d=(performance.now()-t)/1000;n+=size;s+=d;
