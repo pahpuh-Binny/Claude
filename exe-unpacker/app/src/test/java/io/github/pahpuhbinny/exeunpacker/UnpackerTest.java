@@ -20,7 +20,7 @@ import org.junit.rules.TemporaryFolder;
 
 /**
  * Runs the real engines on small installers. Set SEVENZIP_BIN and INNOEXTRACT_BIN
- * to computer builds of 7zz and innoextract; without them these tests are skipped.
+ * to computer builds of 7-Zip and innoextract; without them these tests are skipped.
  */
 public class UnpackerTest implements Unpacker.Listener {
     @Rule public TemporaryFolder tmp = new TemporaryFolder();

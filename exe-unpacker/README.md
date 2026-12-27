@@ -56,7 +56,7 @@ builds it on every push: open the **Exe Unpacker APK** run and download
 The tests unpack small installers with the real engines on your computer:
 
 ```sh
-SEVENZIP_BIN=$(which 7zz) INNOEXTRACT_BIN=$(which innoextract) ./gradlew testReleaseUnitTest
+SEVENZIP_BIN=$(which 7z) INNOEXTRACT_BIN=$(which innoextract) ./gradlew testReleaseUnitTest
 ```
 
 `app/src/test/fixtures/make.sh` regenerates those installers.

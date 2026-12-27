@@ -38,5 +38,5 @@ X
 mkdir b; echo '<BurnManifest xmlns="x"><UX><Payload Id="u" FilePath="ui\theme.xml" SourcePath="u0"/></UX><Payload Id="p" FilePath="..\packages\app.msi" Packaging="embedded" SourcePath="a0"/></BurnManifest>' > b/0
 echo theme > b/u0; cp demo.msi b/a0
 (cd b; gcab -c ../ux.cab 0 u0; gcab -c ../pl.cab a0); cat program.exe ux.cab pl.cab > bundle.exe
-7zz a -bd -psecret -mhe=on enc.7z pay > /dev/null; cat program.exe enc.7z > locked.exe
+7z a -bd -psecret -mhe=on enc.7z pay > /dev/null; cat program.exe enc.7z > locked.exe
 cp demo.msi external.msi demo.cab program.exe nsis-setup.exe bundle.exe locked.exe "$HERE/"

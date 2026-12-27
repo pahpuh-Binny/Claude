@@ -37,7 +37,7 @@ jobs:
 
       - name: Test and build signed APK
         env:
-          SEVENZIP_BIN: /usr/bin/7zz
+          SEVENZIP_BIN: /usr/bin/7z
           INNOEXTRACT_BIN: /usr/bin/innoextract
         run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
 
