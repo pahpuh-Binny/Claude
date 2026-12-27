@@ -1,0 +1,9 @@
+{
+  "name": "cgem-hq-tools",
+  "private": true,
+  "scripts": {
+    "build": "esbuild firebase-entry.js --bundle --minify --format=esm --target=chrome90 --legal-comments=none --outfile=../web/vendor/firebase.js"
+  },
+  "dependencies": { "firebase": "13.5.1" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

@@ -1,0 +1,33 @@
+name: C-Gem HQ APK
+
+on:
+  push:
+    paths:
+      - "cgem-hq/web/**"
+      - "cgem-hq/android/**"
+      - ".github/workflows/cgem-hq-android.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cgem-hq/android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Build signed APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CGemHQ-apk
+          path: cgem-hq/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

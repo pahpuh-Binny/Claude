@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Remembers which team an account belongs to, for signing in on a new phone.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /shops/{shop} {
+      function path() { return /databases/$(database)/documents/shops/$(shop); }
+      function member() {
+        return request.auth != null
+          && exists(/databases/$(database)/documents/shops/$(shop)/members/$(request.auth.uid));
+      }
+
+      allow get: if member();
+      allow create: if request.auth != null && request.resource.data.owner == request.auth.uid;
+      allow update: if member() && request.resource.data.owner == resource.data.owner;
+
+      // Joining takes the team's secret id (it is inside the invite code)
+      // and only works while the team is open to new people.
+      match /members/{uid} {
+        allow read: if member();
+        allow create: if request.auth != null && request.auth.uid == uid && get(path()).data.open == true;
+        allow update: if request.auth != null && request.auth.uid == uid;
+        allow delete: if member() && get(path()).data.owner == request.auth.uid && uid != request.auth.uid;
+      }
+
+      match /{coll}/{id} {
+        allow read, write: if member()
+          && coll in ['progress', 'todos', 'notes', 'strokes', 'channels', 'messages'];
+      }
+    }
+  }
+}
