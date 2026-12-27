@@ -1,0 +1,7 @@
+<resources>
+    <color name="icon_bg">#1B3FB5</color>
+    <color name="window">#F3F5F8</color>
+    <style name="Theme.CableLab" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+</resources>

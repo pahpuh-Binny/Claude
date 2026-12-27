@@ -1,0 +1,32 @@
+name: Cable Lab APK
+
+on:
+  push:
+    paths:
+      - "cable-lab/**"
+      - ".github/workflows/cable-lab-android.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cable-lab
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Test and build signed APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CableLab-apk
+          path: cable-lab/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
